@@ -494,8 +494,8 @@ class PureHttp {
             if (data && typeof data === "object") {
               logger.debug("处理400错误响应数据:", data);
 
-              // 保存原始错误详情
-              errorDetails = data.errors || data;
+              // 保存原始错误详情（兼容标准信封 data.data）
+              errorDetails = data.errors || data.data || data;
 
               // 尝试从errors字段提取结构化错误信息
               if (data.errors && typeof data.errors === "object") {
