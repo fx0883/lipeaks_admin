@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
   createMoyunHanzi,
+  deleteMoyunHanzi,
   exportZhuyinSnapshot,
   listMoyunHanzi,
   listZhuyinLexicon,
@@ -15,7 +16,13 @@ import {
 defineOptions({ name: "MoyunHanzi" });
 const tab = ref("hanzi");
 const hanziRows = ref<any[]>([]);
+const hanziPage = ref(1);
+const hanziPageSize = ref(20);
+const hanziTotal = ref(0);
 const zhuyinRows = ref<any[]>([]);
+const zhuyinPage = ref(1);
+const zhuyinPageSize = ref(20);
+const zhuyinTotal = ref(0);
 const drawerOpen = ref(false);
 const editingId = ref<string | null>(null);
 const form = reactive({
@@ -37,22 +44,40 @@ const zyForm = reactive({
   is_verified: true
 });
 
-function parseJsonField(label: string, raw: string): { ok: true; value: any } | { ok: false } {
+function parseJsonField(
+  label: string,
+  raw: string
+): { ok: true; value: any } | { ok: false } {
   try {
     return { ok: true, value: JSON.parse(raw) };
   } catch (err) {
-    ElMessage.error(`「${label}」JSON 格式错误：${err instanceof Error ? err.message : String(err)}`);
+    ElMessage.error(
+      `「${label}」JSON 格式错误：${err instanceof Error ? err.message : String(err)}`
+    );
     return { ok: false };
   }
 }
 
-async function load() {
-  const [h, z] = await Promise.all([
-    listMoyunHanzi({ page_size: 100 }),
-    listZhuyinLexicon({ page_size: 100 })
-  ]);
+async function loadHanzi() {
+  const h = await listMoyunHanzi({
+    page: hanziPage.value,
+    page_size: hanziPageSize.value
+  });
   hanziRows.value = h.data.results || [];
+  hanziTotal.value = h.data.pagination?.count ?? h.data.count ?? 0;
+}
+
+async function loadZhuyin() {
+  const z = await listZhuyinLexicon({
+    page: zhuyinPage.value,
+    page_size: zhuyinPageSize.value
+  });
   zhuyinRows.value = z.data.results || [];
+  zhuyinTotal.value = z.data.pagination?.count ?? z.data.count ?? 0;
+}
+
+async function load() {
+  await Promise.all([loadHanzi(), loadZhuyin()]);
 }
 
 function openCreate() {
@@ -113,7 +138,7 @@ async function saveHanzi() {
   else await createMoyunHanzi(payload);
   drawerOpen.value = false;
   ElMessage.success("已保存");
-  await load();
+  await loadHanzi();
 }
 
 async function onUnpublish(row: any) {
@@ -124,11 +149,41 @@ async function onUnpublish(row: any) {
     });
     await unpublishMoyunHanzi(row.id, value.trim());
     ElMessage.success("已下架");
-    await load();
+    await loadHanzi();
   } catch (err) {
     if (err === "cancel" || err === "close") return;
     throw err;
   }
+}
+
+async function onDeleteHanzi(row: any) {
+  try {
+    await ElMessageBox.confirm(`确认删除草稿「${row.char_hans}」？`, "删除草稿");
+    await deleteMoyunHanzi(row.id);
+    ElMessage.success("已删除草稿");
+    await loadHanzi();
+  } catch (err) {
+    if (err === "cancel" || err === "close") return;
+    throw err;
+  }
+}
+
+function editZhuyin(row: any) {
+  Object.assign(zyForm, {
+    id: row.id,
+    char: row.char,
+    primary_zhuyin: row.primary_zhuyin,
+    is_verified: Boolean(row.is_verified)
+  });
+}
+
+function resetZhuyin() {
+  Object.assign(zyForm, {
+    id: null,
+    char: "",
+    primary_zhuyin: "",
+    is_verified: true
+  });
 }
 
 async function saveZy() {
@@ -137,14 +192,9 @@ async function saveZy() {
     primary_zhuyin: zyForm.primary_zhuyin,
     is_verified: zyForm.is_verified
   });
-  Object.assign(zyForm, {
-    id: null,
-    char: "",
-    primary_zhuyin: "",
-    is_verified: true
-  });
+  resetZhuyin();
   ElMessage.success("注音词条已保存");
-  await load();
+  await loadZhuyin();
 }
 
 async function onExportSnapshot() {
@@ -170,7 +220,7 @@ onMounted(load);
           <el-table-column prop="primary_zhuyin" label="注音" width="100" />
           <el-table-column prop="stroke_available" label="笔顺" width="80" />
           <el-table-column prop="status" label="状态" width="110" />
-          <el-table-column label="操作" width="220">
+          <el-table-column label="操作" width="240">
             <template #default="{ row }">
               <el-button link type="primary" @click="openEdit(row)">
                 编辑
@@ -179,7 +229,7 @@ onMounted(load);
                 v-if="row.status !== 'published'"
                 link
                 type="success"
-                @click="publishMoyunHanzi(row.id).then(load)"
+                @click="publishMoyunHanzi(row.id).then(loadHanzi)"
               >
                 发布
               </el-button>
@@ -191,12 +241,30 @@ onMounted(load);
               >
                 下架
               </el-button>
+              <el-button
+                v-if="row.status === 'draft'"
+                link
+                type="danger"
+                @click="onDeleteHanzi(row)"
+              >
+                删除
+              </el-button>
             </template>
           </el-table-column>
         </el-table>
+        <div class="mt-4 flex justify-end">
+          <el-pagination
+            v-model:current-page="hanziPage"
+            v-model:page-size="hanziPageSize"
+            :total="hanziTotal"
+            :page-sizes="[20, 50, 100]"
+            layout="total, sizes, prev, pager, next"
+            @change="loadHanzi"
+          />
+        </div>
       </el-tab-pane>
       <el-tab-pane label="M2 注音词典审计" name="zhuyin">
-        <div class="mb-3 flex gap-2">
+        <div class="mb-3 flex gap-2 items-center">
           <el-input v-model="zyForm.char" placeholder="汉字" style="width: 90px" />
           <el-input
             v-model="zyForm.primary_zhuyin"
@@ -204,7 +272,10 @@ onMounted(load);
             style="width: 140px"
           />
           <el-checkbox v-model="zyForm.is_verified">已人工核验</el-checkbox>
-          <el-button type="primary" @click="saveZy">保存词条</el-button>
+          <el-button type="primary" @click="saveZy">
+            {{ zyForm.id ? "更新词条" : "新增词条" }}
+          </el-button>
+          <el-button v-if="zyForm.id" @click="resetZhuyin">取消编辑</el-button>
           <el-button @click="onExportSnapshot">导出版本快照</el-button>
         </div>
         <el-table :data="zhuyinRows" stripe>
@@ -213,7 +284,24 @@ onMounted(load);
           <el-table-column prop="source_tag" label="来源" width="160" />
           <el-table-column prop="is_verified" label="已核验" width="100" />
           <el-table-column prop="lexicon_version" label="版本" width="120" />
+          <el-table-column label="操作" width="100">
+            <template #default="{ row }">
+              <el-button link type="primary" @click="editZhuyin(row)">
+                编辑
+              </el-button>
+            </template>
+          </el-table-column>
         </el-table>
+        <div class="mt-4 flex justify-end">
+          <el-pagination
+            v-model:current-page="zhuyinPage"
+            v-model:page-size="zhuyinPageSize"
+            :total="zhuyinTotal"
+            :page-sizes="[20, 50, 100]"
+            layout="total, sizes, prev, pager, next"
+            @change="loadZhuyin"
+          />
+        </div>
       </el-tab-pane>
     </el-tabs>
     <el-drawer v-model="drawerOpen" title="编辑汉字专论" size="520px">

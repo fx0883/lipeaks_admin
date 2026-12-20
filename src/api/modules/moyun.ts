@@ -120,6 +120,11 @@ export const updateMoyunHanzi = (id: string, data: Record<string, any>) =>
   });
 export const publishMoyunHanzi = (id: string) =>
   http.request<MoyunItemRes<any>>("post", `/moyun/admin/hanzi/${id}/publish/`);
+export const deleteMoyunHanzi = (id: string) =>
+  http.request<MoyunItemRes<{ deleted: boolean }>>(
+    "delete",
+    `/moyun/admin/hanzi/${id}/`
+  );
 export const unpublishMoyunHanzi = (id: string, reason: string) =>
   http.request<MoyunItemRes<any>>(
     "post",
@@ -165,6 +170,11 @@ export const publishDailyPoem = (id: string) =>
     "post",
     `/moyun/admin/daily-poems/${id}/publish/`
   );
+export const deleteDailyPoem = (id: string) =>
+  http.request<MoyunItemRes<{ deleted: boolean }>>(
+    "delete",
+    `/moyun/admin/daily-poems/${id}/`
+  );
 export const unpublishDailyPoem = (id: string, reason: string) =>
   http.request<MoyunItemRes<any>>(
     "post",
@@ -183,6 +193,11 @@ export const updateMoyunGuide = (id: string, data: Record<string, any>) =>
   });
 export const publishMoyunGuide = (id: string) =>
   http.request<MoyunItemRes<any>>("post", `/moyun/admin/guides/${id}/publish/`);
+export const deleteMoyunGuide = (id: string) =>
+  http.request<MoyunItemRes<{ deleted: boolean }>>(
+    "delete",
+    `/moyun/admin/guides/${id}/`
+  );
 export const unpublishMoyunGuide = (id: string, reason: string) =>
   http.request<MoyunItemRes<any>>(
     "post",

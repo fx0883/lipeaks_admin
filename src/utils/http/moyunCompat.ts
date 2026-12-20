@@ -15,8 +15,12 @@ export function stripFormDataContentType(config: {
   headers?: Record<string, any>;
 }): void {
   if (config.data instanceof FormData && config.headers) {
-    delete config.headers["Content-Type"];
-    delete config.headers["content-type"];
+    if (typeof config.headers.delete === "function") {
+      config.headers.delete("Content-Type");
+    } else {
+      delete config.headers["Content-Type"];
+      delete config.headers["content-type"];
+    }
   }
 }
 

@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from "vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import {
   createMoyunGuide,
+  deleteMoyunGuide,
   listMoyunGuides,
   publishMoyunGuide,
   unpublishMoyunGuide,
@@ -11,6 +12,9 @@ import {
 
 defineOptions({ name: "MoyunGuides" });
 const rows = ref<any[]>([]);
+const page = ref(1);
+const pageSize = ref(20);
+const total = ref(0);
 const dialog = ref(false);
 const editingId = ref<string | null>(null);
 const form = reactive({
@@ -22,8 +26,12 @@ const form = reactive({
 });
 
 async function load() {
-  const res = await listMoyunGuides({ page_size: 100 });
+  const res = await listMoyunGuides({
+    page: page.value,
+    page_size: pageSize.value
+  });
   rows.value = res.data.results || [];
+  total.value = res.data.pagination?.count ?? res.data.count ?? 0;
 }
 
 function openNew() {
@@ -73,6 +81,18 @@ async function onUnpublish(row: any) {
   }
 }
 
+async function onDelete(row: any) {
+  try {
+    await ElMessageBox.confirm(`确认删除草稿「${row.slug}」？`, "删除草稿");
+    await deleteMoyunGuide(row.id);
+    ElMessage.success("已删除草稿");
+    await load();
+  } catch (err) {
+    if (err === "cancel" || err === "close") return;
+    throw err;
+  }
+}
+
 onMounted(load);
 </script>
 
@@ -88,7 +108,7 @@ onMounted(load);
       <el-table-column prop="slug" label="Slug" min-width="150" />
       <el-table-column prop="title_en" label="English Title" min-width="180" />
       <el-table-column prop="status" label="状态" width="110" />
-      <el-table-column label="操作" width="220">
+      <el-table-column label="操作" width="240">
         <template #default="{ row }">
           <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
           <el-button
@@ -107,9 +127,27 @@ onMounted(load);
           >
             下架
           </el-button>
+          <el-button
+            v-if="row.status === 'draft'"
+            link
+            type="danger"
+            @click="onDelete(row)"
+          >
+            删除
+          </el-button>
         </template>
       </el-table-column>
     </el-table>
+    <div class="mt-4 flex justify-end">
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        :total="total"
+        :page-sizes="[20, 50, 100]"
+        layout="total, sizes, prev, pager, next"
+        @change="load"
+      />
+    </div>
     <el-dialog v-model="dialog" title="编辑指南" width="640px">
       <el-form label-width="100px">
         <el-form-item label="Slug"><el-input v-model="form.slug" /></el-form-item>

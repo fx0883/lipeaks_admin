@@ -16,6 +16,9 @@ const loading = ref(false);
 const rows = ref<ReadingWork[]>([]);
 const channel = ref("");
 const statusFilter = ref("");
+const page = ref(1);
+const pageSize = ref(20);
+const total = ref(0);
 
 async function load() {
   loading.value = true;
@@ -23,12 +26,19 @@ async function load() {
     const res = await listMoyunWorks({
       channel: channel.value || undefined,
       status: statusFilter.value || undefined,
-      page_size: 50
+      page: page.value,
+      page_size: pageSize.value
     });
     rows.value = res.data.results || [];
+    total.value = res.data.pagination?.count ?? res.data.count ?? 0;
   } finally {
     loading.value = false;
   }
+}
+
+function onFilterChange() {
+  page.value = 1;
+  load();
 }
 
 async function onPublish(row: ReadingWork) {
@@ -81,7 +91,7 @@ onMounted(load);
             placeholder="全部频道"
             clearable
             style="width: 140px"
-            @change="load"
+            @change="onFilterChange"
           >
             <el-option label="唐诗" value="poetry" />
             <el-option label="蒙学三字经" value="mengxue" />
@@ -91,7 +101,7 @@ onMounted(load);
             placeholder="全部状态"
             clearable
             style="width: 140px"
-            @change="load"
+            @change="onFilterChange"
           >
             <el-option label="草稿" value="draft" />
             <el-option label="已发布" value="published" />
@@ -160,5 +170,15 @@ onMounted(load);
         </template>
       </el-table-column>
     </el-table>
+    <div class="mt-4 flex justify-end">
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        :total="total"
+        :page-sizes="[20, 50, 100]"
+        layout="total, sizes, prev, pager, next"
+        @change="load"
+      />
+    </div>
   </el-card>
 </template>

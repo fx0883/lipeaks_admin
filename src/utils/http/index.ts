@@ -557,10 +557,10 @@ class PureHttp {
 
             errorResponse = {
               success: false,
-              code: 4000,
+              code: data?.code || 4000,
               message: errorMsg,
               data: errorDetails, // 验证错误时，data字段包含字段错误信息
-              error_code: "VALIDATION_ERROR"
+              error_code: data?.error_code || "VALIDATION_ERROR"
             };
           } else if (status >= 500) {
             const errorCode = getErrorCode(5000);

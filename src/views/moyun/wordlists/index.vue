@@ -11,6 +11,9 @@ import {
 
 defineOptions({ name: "MoyunWordlists" });
 const rows = ref<any[]>([]);
+const page = ref(1);
+const pageSize = ref(20);
+const total = ref(0);
 const dialog = ref(false);
 const editingId = ref<string | null>(null);
 const form = reactive({
@@ -25,8 +28,12 @@ const form = reactive({
 });
 
 async function load() {
-  const res = await listMoyunWordlists({ page_size: 100 });
+  const res = await listMoyunWordlists({
+    page: page.value,
+    page_size: pageSize.value
+  });
   rows.value = res.data.results || [];
+  total.value = res.data.pagination?.count ?? res.data.count ?? 0;
 }
 
 function openNew() {
@@ -113,6 +120,16 @@ onMounted(load);
         </template>
       </el-table-column>
     </el-table>
+    <div class="mt-4 flex justify-end">
+      <el-pagination
+        v-model:current-page="page"
+        v-model:page-size="pageSize"
+        :total="total"
+        :page-sizes="[20, 50, 100]"
+        layout="total, sizes, prev, pager, next"
+        @change="load"
+      />
+    </div>
     <el-dialog v-model="dialog" title="编辑预置词表" width="560px">
       <el-form label-width="120px">
         <el-form-item label="Code"><el-input v-model="form.code" /></el-form-item>

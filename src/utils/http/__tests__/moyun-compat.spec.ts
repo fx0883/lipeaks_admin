@@ -1,5 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
+import { AxiosHeaders } from "axios";
 import {
   ERROR_CODE_MAP,
   USER_FRIENDLY_MESSAGES,
@@ -46,6 +47,18 @@ describe("MOYUN admin HTTP compatibility", () => {
     assert.equal("Content-Type" in cfg.headers!, false);
     assert.equal("content-type" in cfg.headers!, false);
     assert.equal(cfg.headers!.Accept, "*/*");
+
+    const axiosHeaders = new AxiosHeaders({
+      "Content-type": "application/json",
+      Accept: "*/*"
+    });
+    const axiosCfg: { data?: unknown; headers?: Record<string, any> } = {
+      data: form,
+      headers: axiosHeaders
+    };
+    stripFormDataContentType(axiosCfg);
+    assert.equal(axiosHeaders.has("Content-Type"), false);
+    assert.equal(axiosHeaders.get("Accept"), "*/*");
 
     const jsonCfg: { data?: unknown; headers?: Record<string, any> } = {
       data: { title: "ok" },
