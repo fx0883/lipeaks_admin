@@ -23,11 +23,18 @@ import {
   type StandardErrorResponse
 } from "./errorHandlers";
 import { tokenManager } from "./tokenManager";
+import {
+  normalizeBaseUrl,
+  normalizeMoyunHttpError,
+  stripFormDataContentType
+} from "./moyunCompat";
 
 // 相关配置请参考：www.axios-js.com/zh-cn/docs/#axios-request-config-1
 const defaultConfig: AxiosRequestConfig = {
   // 请求基础地址
-  baseURL: import.meta.env.VITE_BASE_API || "http://43.142.76.105:8000/api/v1",
+  baseURL: normalizeBaseUrl(
+    import.meta.env.VITE_BASE_API || "http://43.142.76.105:8000/api/v1"
+  ),
   // 请求超时时间
   timeout: 10000,
   headers: {
@@ -167,6 +174,8 @@ class PureHttp {
       async (config: PureHttpRequestConfig): Promise<any> => {
         // 开启进度条动画
         NProgress.start();
+        // 上传 FormData 时交由浏览器/Axios 自动生成 multipart boundary（必须在 beforeRequestCallback 早退之前执行）
+        stripFormDataContentType(config);
         // 优先判断post/get等方法是否传入回调，否则执行初始化设置等回调
         if (typeof config.beforeRequestCallback === "function") {
           config.beforeRequestCallback(config);
@@ -463,15 +472,19 @@ class PureHttp {
               data: error.response.data,
               error_code: errorCode
             };
-          } else if (status === 404) {
-            const errorCode = getErrorCode(4004) || "RESOURCE_NOT_FOUND";
-            errorResponse = {
-              success: false,
-              code: 4004,
-              message: "请求的资源不存在",
-              data: null,
-              error_code: errorCode
-            };
+          } else if (
+            status === 404 ||
+            status === 409 ||
+            status === 410 ||
+            status === 429
+          ) {
+            const normalized = normalizeMoyunHttpError(
+              status,
+              error.response.data as Record<string, any>
+            );
+            if (normalized) {
+              errorResponse = normalized;
+            }
           } else if (status === 400) {
             // 处理表单验证错误
             const data = error.response.data as Record<string, any>;

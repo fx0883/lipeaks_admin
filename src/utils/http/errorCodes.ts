@@ -44,6 +44,12 @@ export const ERROR_CODE_MAP: Record<number, string> = {
   4502: 'CONTENT_ACCESS_DENIED',
   4503: 'CONTENT_PUBLISH_FAILED',
 
+  // MOYUN / 通用HTTP语义错误（避开 4004 AUTH_TOKEN_EXPIRED）
+  4029: 'RATE_LIMITED',
+  4040: 'CONTENT_NOT_FOUND',
+  4090: 'CONFLICT',
+  4100: 'CONTENT_UNPUBLISHED',
+
   // 验证错误
   4000: 'VALIDATION_ERROR',
 
@@ -95,6 +101,11 @@ export const USER_FRIENDLY_MESSAGES: Record<string, string> = {
   'CONTENT_NOT_FOUND': '内容不存在',
   'CONTENT_ACCESS_DENIED': '无权访问此内容',
   'CONTENT_PUBLISH_FAILED': '内容发布失败',
+
+  // MOYUN / 通用HTTP语义错误
+  'RATE_LIMITED': '请求过于频繁，请稍后重试',
+  'CONFLICT': '资源状态冲突，请刷新后重试',
+  'CONTENT_UNPUBLISHED': '内容已下架或链接已失效',
 
   // 验证错误
   'VALIDATION_ERROR': '请检查输入信息',
