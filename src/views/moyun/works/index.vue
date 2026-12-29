@@ -15,6 +15,9 @@ const router = useRouter();
 const loading = ref(false);
 const rows = ref<ReadingWork[]>([]);
 const channel = ref("");
+const tradition = ref("");
+const literaryForm = ref("");
+const keyword = ref("");
 const statusFilter = ref("");
 const page = ref(1);
 const pageSize = ref(20);
@@ -25,6 +28,9 @@ async function load() {
   try {
     const res = await listMoyunWorks({
       channel: channel.value || undefined,
+      tradition: tradition.value || undefined,
+      literary_form: literaryForm.value || undefined,
+      q: keyword.value.trim() || undefined,
       status: statusFilter.value || undefined,
       page: page.value,
       page_size: pageSize.value
@@ -85,28 +91,64 @@ onMounted(load);
   <el-card shadow="never">
     <template #header>
       <div class="flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-3">
           <el-select
             v-model="channel"
             placeholder="全部频道"
             clearable
+            style="width: 150px"
+            @change="onFilterChange"
+          >
+            <el-option label="诗词 (唐诗/宋词)" value="poetry" />
+            <el-option label="蒙学三字经" value="mengxue" />
+          </el-select>
+          <el-select
+            v-model="tradition"
+            placeholder="全部体系"
+            clearable
+            style="width: 130px"
+            @change="onFilterChange"
+          >
+            <el-option label="唐诗" value="tang_shi" />
+            <el-option label="宋词" value="song_ci" />
+            <el-option label="蒙学" value="mengxue" />
+          </el-select>
+          <el-select
+            v-model="literaryForm"
+            placeholder="全部体裁"
+            clearable
             style="width: 140px"
             @change="onFilterChange"
           >
-            <el-option label="唐诗" value="poetry" />
-            <el-option label="蒙学三字经" value="mengxue" />
+            <el-option label="五绝" value="jueju_5" />
+            <el-option label="七绝" value="jueju_7" />
+            <el-option label="五律" value="lushi_5" />
+            <el-option label="七律" value="lushi_7" />
+            <el-option label="古风" value="gushi" />
+            <el-option label="宋词·小令" value="ci_xiaoling" />
+            <el-option label="宋词·中调" value="ci_zhongdiao" />
+            <el-option label="宋词·长调" value="ci_changdiao" />
+            <el-option label="蒙学" value="primer" />
           </el-select>
           <el-select
             v-model="statusFilter"
             placeholder="全部状态"
             clearable
-            style="width: 140px"
+            style="width: 130px"
             @change="onFilterChange"
           >
             <el-option label="草稿" value="draft" />
             <el-option label="已发布" value="published" />
             <el-option label="已下架" value="unpublished" />
           </el-select>
+          <el-input
+            v-model="keyword"
+            placeholder="搜索标题/词牌/作者/slug"
+            clearable
+            style="width: 210px"
+            @keyup.enter="onFilterChange"
+            @clear="onFilterChange"
+          />
         </div>
         <el-button type="primary" @click="router.push('/moyun/works/editor')">
           新建精读作品
@@ -114,7 +156,11 @@ onMounted(load);
       </div>
     </template>
     <el-table v-loading="loading" :data="rows" stripe>
-      <el-table-column prop="channel" label="频道" width="100" />
+      <el-table-column prop="tradition" label="体系" width="95" />
+      <el-table-column prop="literary_form" label="体裁" width="115" />
+      <el-table-column prop="cipai_hans" label="词牌" width="95" />
+      <el-table-column prop="char_count" label="字数" width="68" />
+      <el-table-column prop="sort_order" label="排序" width="68" />
       <el-table-column prop="slug" label="Slug" min-width="150" />
       <el-table-column prop="title_hans" label="标题(简)" min-width="140" />
       <el-table-column prop="title_en" label="English Title" min-width="160" />

@@ -195,7 +195,14 @@ export class ValidationErrorHandler extends BaseErrorHandler {
       const fieldErrors: string[] = [];
       for (const [field, errs] of Object.entries(errorResponse.data)) {
         if (Array.isArray(errs)) {
-          fieldErrors.push(`${field}: ${errs.join(', ')}`);
+          const formatted = errs.map(item =>
+            item && typeof item === 'object'
+              ? (item as any).term
+                ? `${(item as any).term}(band ${(item as any).band ?? '?'})`
+                : JSON.stringify(item)
+              : String(item)
+          );
+          fieldErrors.push(`${field}: ${formatted.join(', ')}`);
         } else if (typeof errs === 'string') {
           fieldErrors.push(`${field}: ${errs}`);
         }

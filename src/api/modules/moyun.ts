@@ -28,6 +28,32 @@ export interface ReadingWork {
   channel: "poetry" | "mengxue";
   series_slug: string;
   slug: string;
+  tradition?: "tang_shi" | "song_ci" | "mengxue";
+  literary_form?: string;
+  cipai_hans?: string;
+  cipai_hant?: string;
+  cipai_en?: string;
+  subtitle_hans?: string;
+  subtitle_hant?: string;
+  subtitle_en?: string;
+  preface_hans?: string;
+  preface_hant?: string;
+  preface_en?: string;
+  theme_tags_json?: string[];
+  difficulty_tier?: number;
+  sort_order?: number;
+  char_count?: number;
+  first_line_hans?: string;
+  first_line_hant?: string;
+  pronunciation_dict_json?: string[];
+  source_edition?: string;
+  provenance_json?: Record<string, any>;
+  illustration_url?: string;
+  illustration_alt_en?: string;
+  illustration_caption_zh?: string;
+  illustration_focal_point?: string;
+  commentary_scripts_json?: any[];
+  commentary_audio_map_json?: Record<string, any>;
   title_hans: string;
   title_hant: string;
   title_en: string;
@@ -108,6 +134,49 @@ export const uploadWorkMedia = (id: string, kind: string, file: File) => {
     timeout: 120000
   });
 };
+
+export interface WorkTtsSummary {
+  voice_id: string;
+  normal_duration_ms?: number;
+  slow_duration_ms?: number;
+  audio_normal_path: string;
+  audio_slow_path: string;
+}
+
+export const generateWorkTts = (id: string, data?: { voice_id?: string; speeds?: string[]; pronunciation_dict?: string[] }) =>
+  http.request<
+    MoyunItemRes<ReadingWork & { tts_summary?: WorkTtsSummary }>
+  >("post", `/moyun/admin/works/${id}/generate-tts/`, {
+    data: data || {},
+    timeout: 180000
+  });
+
+export const generateWorkCommentaryTts = (id: string, data?: { langs?: string[]; force?: boolean }) =>
+  http.request<
+    MoyunItemRes<ReadingWork & { commentary_tts_summary?: Record<string, any> }>
+  >("post", `/moyun/admin/works/${id}/generate-commentary-tts/`, {
+    data: data || {},
+    timeout: 180000
+  });
+
+export const generateWorkPdfs = (id: string) =>
+  http.request<MoyunItemRes<ReadingWork>>(
+    "post",
+    `/moyun/admin/works/${id}/generate-pdfs/`,
+    {
+      data: {},
+      timeout: 180000
+    }
+  );
+
+export const fetchAdminWorkMediaBlob = (
+  id: string,
+  kind: "audio-normal" | "audio-slow"
+) =>
+  http.request<Blob>("get", `/moyun/admin/works/${id}/media-preview/${kind}/`, {
+    responseType: "blob",
+    timeout: 60000
+  });
 
 // Hanzi & Zhuyin
 export const listMoyunHanzi = (params?: Record<string, any>) =>
@@ -240,3 +309,336 @@ export const listOpsQuarantineLogs = (params?: Record<string, any>) =>
   http.request<MoyunPage<any>>("get", "/moyun/admin/ops/quarantine-logs/", {
     params
   });
+
+// Graded Chinese Courses (/courses/)
+export interface CourseLevel {
+  id: string;
+  slug: string;
+  hsk_band: number;
+  title_en: string;
+  title_zh: string;
+  subtitle_en: string;
+  summary_en: string;
+  alignment_label: string;
+  syllabus_note_en: string;
+  target_vocab_count: number;
+  estimated_minutes: number;
+  sort_order: number;
+  status: "draft" | "published" | "unpublished";
+  unpublish_reason: string;
+  published_at: string | null;
+}
+
+export interface OutOfLevelWord {
+  term: string;
+  band: number;
+  line_index: number;
+}
+
+export interface CourseLesson {
+  id: string;
+  level: string;
+  level_slug?: string;
+  level_hsk_band?: number;
+  slug: string;
+  unit_number: number;
+  unit_title_en: string;
+  lesson_order: number;
+  title_en: string;
+  title_hans: string;
+  title_hant: string;
+  summary_en: string;
+  estimated_minutes: number;
+  pedagogy_version: 1 | 2;
+  default_scaffold: "full" | "reading" | "challenge";
+  review_label_en: string;
+  objectives_json: string[];
+  review_vocab_json: any[];
+  vocab_json: any[];
+  support_vocab_json: any[];
+  proper_nouns_json: any[];
+  pronunciation_dict_json: string[];
+  lines_json: any[];
+  grammar_json: any[];
+  writing_chars_json: any[];
+  quiz_json: any[];
+  scene_media_json: any[];
+  coach_scripts_json: any[];
+  vocab_audio_map_json: Record<
+    string,
+    { path: string; hash?: string; duration_ms?: number; voice_id?: string }
+  >;
+  coach_audio_map_json: Record<
+    string,
+    {
+      path: string;
+      content_hash?: string;
+      duration_ms?: number;
+      voice_ids?: string[];
+    }
+  >;
+  culture_bridge_works: string[];
+  culture_bridge_hanzi: string[];
+  linked_wordlist_code?: string | null;
+  asset_version: string;
+  audio_normal_path: string;
+  audio_slow_path: string;
+  pdf_hans_letter_path: string;
+  pdf_hans_a4_path: string;
+  pdf_hant_letter_path: string;
+  pdf_hant_a4_path: string;
+  status: "draft" | "published" | "unpublished";
+  unpublish_reason: string;
+  published_at: string | null;
+}
+
+export interface PinyinAudioClip {
+  id: string;
+  canonical_syllable: string;
+  tone: number;
+  display_pinyin: string;
+  carrier_text: string;
+  pronunciation_override: string;
+  category: "initial" | "final" | "syllable" | "minimal_pair";
+  pair_group: string;
+  audio_path: string;
+  source_text_hash: string;
+  voice_id: string;
+  duration_ms: number;
+  is_published: boolean;
+}
+
+export interface CourseTtsSummary {
+  voice_id: string;
+  speaker_voices?: Record<string, string>;
+  normal_duration_ms?: number;
+  slow_duration_ms?: number;
+  audio_normal_path: string;
+  audio_slow_path: string;
+}
+
+// Course Levels
+export const listCourseLevels = (params?: Record<string, any>) =>
+  http.request<MoyunPage<CourseLevel>>("get", "/moyun/admin/course-levels/", {
+    params
+  });
+export const createCourseLevel = (data: Partial<CourseLevel>) =>
+  http.request<MoyunItemRes<CourseLevel>>("post", "/moyun/admin/course-levels/", {
+    data
+  });
+export const updateCourseLevel = (id: string, data: Partial<CourseLevel>) =>
+  http.request<MoyunItemRes<CourseLevel>>(
+    "patch",
+    `/moyun/admin/course-levels/${id}/`,
+    { data }
+  );
+export const deleteCourseLevel = (id: string) =>
+  http.request<MoyunItemRes<{ deleted: boolean }>>(
+    "delete",
+    `/moyun/admin/course-levels/${id}/`
+  );
+export const publishCourseLevel = (id: string) =>
+  http.request<MoyunItemRes<CourseLevel>>(
+    "post",
+    `/moyun/admin/course-levels/${id}/publish/`
+  );
+export const unpublishCourseLevel = (id: string, reason: string) =>
+  http.request<MoyunItemRes<CourseLevel>>(
+    "post",
+    `/moyun/admin/course-levels/${id}/unpublish/`,
+    { data: { reason } }
+  );
+
+// Course Lessons
+export const listCourseLessons = (params?: Record<string, any>) =>
+  http.request<MoyunPage<CourseLesson>>("get", "/moyun/admin/course-lessons/", {
+    params
+  });
+export const getCourseLesson = (id: string) =>
+  http.request<MoyunItemRes<CourseLesson>>(
+    "get",
+    `/moyun/admin/course-lessons/${id}/`
+  );
+export const createCourseLesson = (data: Partial<CourseLesson>) =>
+  http.request<MoyunItemRes<CourseLesson>>(
+    "post",
+    "/moyun/admin/course-lessons/",
+    { data }
+  );
+export const updateCourseLesson = (id: string, data: Partial<CourseLesson>) =>
+  http.request<MoyunItemRes<CourseLesson>>(
+    "patch",
+    `/moyun/admin/course-lessons/${id}/`,
+    { data }
+  );
+export const deleteCourseLesson = (id: string) =>
+  http.request<MoyunItemRes<{ deleted: boolean }>>(
+    "delete",
+    `/moyun/admin/course-lessons/${id}/`
+  );
+export const validateCourseLesson = (id: string) =>
+  http.request<
+    MoyunItemRes<{
+      valid: boolean;
+      errors: string[];
+      out_of_level_words: OutOfLevelWord[];
+    }>
+  >("post", `/moyun/admin/course-lessons/${id}/validate/`);
+export const publishCourseLesson = (id: string) =>
+  http.request<MoyunItemRes<CourseLesson>>(
+    "post",
+    `/moyun/admin/course-lessons/${id}/publish/`
+  );
+export const unpublishCourseLesson = (id: string, reason: string) =>
+  http.request<MoyunItemRes<CourseLesson>>(
+    "post",
+    `/moyun/admin/course-lessons/${id}/unpublish/`,
+    { data: { reason } }
+  );
+export const syncCourseLessonWordlist = (id: string) =>
+  http.request<
+    MoyunItemRes<{ code: string; unique_char_count: number; is_available: boolean }>
+  >("post", `/moyun/admin/course-lessons/${id}/sync-wordlist/`);
+export const generateCourseLessonTts = (
+  id: string,
+  data?: {
+    default_voice_id?: string;
+    speaker_voices?: Record<string, string>;
+    pronunciation_dict?: string[];
+  }
+) =>
+  http.request<MoyunItemRes<CourseLesson & { tts_summary?: CourseTtsSummary }>>(
+    "post",
+    `/moyun/admin/course-lessons/${id}/generate-tts/`,
+    {
+      data: data || {},
+      timeout: 180000
+    }
+  );
+export const generateCourseLessonPdfs = (id: string) =>
+  http.request<
+    MoyunItemRes<CourseLesson & { renderers?: Record<string, string> }>
+  >("post", `/moyun/admin/course-lessons/${id}/generate-pdfs/`, {
+    data: {},
+    timeout: 120000
+  });
+export const uploadCourseLessonMedia = (
+  id: string,
+  kind: string,
+  file: File
+) => {
+  const form = new FormData();
+  form.append("kind", kind);
+  form.append("file", file);
+  return http.request<
+    MoyunItemRes<{ kind: string; storage_path: string; size_bytes: number }>
+  >("post", `/moyun/admin/course-lessons/${id}/upload-media/`, {
+    data: form,
+    timeout: 120000
+  });
+};
+export const fetchAdminCourseLessonMediaBlob = (
+  id: string,
+  kind: "audio-normal" | "audio-slow"
+) =>
+  http.request<Blob>(
+    "get",
+    `/moyun/admin/course-lessons/${id}/media-preview/${kind}/`,
+    {
+      responseType: "blob",
+      timeout: 60000
+    }
+  );
+export const generateCourseLessonVocabTts = (
+  id: string,
+  data?: { voice_id?: string; terms?: string[]; force?: boolean }
+) =>
+  http.request<
+    MoyunItemRes<
+      CourseLesson & {
+        vocab_tts_summary?: {
+          total_terms: number;
+          synthesized: number;
+          cache_hits: number;
+          skipped: number;
+          remaining_count: number;
+          remaining_terms: string[];
+          voice_id: string;
+        };
+      }
+    >
+  >("post", `/moyun/admin/course-lessons/${id}/generate-vocab-tts/`, {
+    data: data || {},
+    timeout: 180000
+  });
+export const generateCourseLessonCoachTts = (
+  id: string,
+  data?: { langs?: ("en" | "zh")[]; step_keys?: string[]; force?: boolean }
+) =>
+  http.request<
+    MoyunItemRes<
+      CourseLesson & {
+        coach_tts_summary?: {
+          generated: number;
+          skipped: number;
+          langs: string[];
+          step_keys: string[];
+        };
+      }
+    >
+  >("post", `/moyun/admin/course-lessons/${id}/generate-coach-tts/`, {
+    data: data || {},
+    timeout: 180000
+  });
+export const fetchAdminCourseVocabAudioBlob = (
+  id: string,
+  audioHash: string
+) =>
+  http.request<Blob>(
+    "get",
+    `/moyun/admin/course-lessons/${id}/vocab-audio-preview/${audioHash}/`,
+    {
+      responseType: "blob",
+      timeout: 60000
+    }
+  );
+export const fetchAdminCourseCoachAudioBlob = (
+  id: string,
+  stepKey: string,
+  lang: "en" | "zh"
+) =>
+  http.request<Blob>(
+    "get",
+    `/moyun/admin/course-lessons/${id}/coach-audio-preview/${stepKey}/${lang}/`,
+    {
+      responseType: "blob",
+      timeout: 60000
+    }
+  );
+
+// Pinyin Clips
+export const listPinyinClips = (params?: Record<string, any>) =>
+  http.request<MoyunPage<PinyinAudioClip>>("get", "/moyun/admin/pinyin-clips/", {
+    params
+  });
+export const createPinyinClip = (data: Partial<PinyinAudioClip>) =>
+  http.request<MoyunItemRes<PinyinAudioClip>>(
+    "post",
+    "/moyun/admin/pinyin-clips/",
+    { data }
+  );
+export const updatePinyinClip = (id: string, data: Partial<PinyinAudioClip>) =>
+  http.request<MoyunItemRes<PinyinAudioClip>>(
+    "patch",
+    `/moyun/admin/pinyin-clips/${id}/`,
+    { data }
+  );
+export const regeneratePinyinClipTts = (id: string, voice_id?: string) =>
+  http.request<MoyunItemRes<PinyinAudioClip & { tts_result?: Record<string, any> }>>(
+    "post",
+    `/moyun/admin/pinyin-clips/${id}/regenerate-tts/`,
+    {
+      data: voice_id ? { voice_id } : {},
+      timeout: 60000
+    }
+  );

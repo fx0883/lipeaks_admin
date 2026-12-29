@@ -378,6 +378,20 @@ class PureHttp {
         };
 
         if (error.response) {
+          // Decode JSON error payloads returned when responseType is "blob"
+          if (
+            typeof Blob !== "undefined" &&
+            error.response.data instanceof Blob
+          ) {
+            try {
+              const rawText = await error.response.data.text();
+              if (rawText) {
+                error.response.data = JSON.parse(rawText);
+              }
+            } catch {
+              // Keep original Blob if response body is not valid JSON
+            }
+          }
           const { status, config: errorConfig } = error.response;
 
           // 处理401未授权（Token过期）
