@@ -58,7 +58,7 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="navbar bg-[#fff] shadow-xs shadow-[rgba(0,21,41,0.08)]">
+  <div class="navbar bg-[var(--el-bg-color)] shadow-xs shadow-[rgba(0,21,41,0.08)]">
     <LaySidebarTopCollapse
       v-if="device === 'mobile'"
       class="hamburger-container"
@@ -78,9 +78,13 @@ onMounted(async () => {
       <LaySearch id="header-search" />
       <!-- 国际化 -->
       <el-dropdown id="header-translation" trigger="click">
-        <GlobalizationIcon
-          class="navbar-bg-hover w-[40px] h-[48px] p-[11px] cursor-pointer outline-hidden"
-        />
+        <button
+          type="button"
+          class="navbar-bg-hover w-[40px] h-[48px] flex-c border-0 bg-transparent cursor-pointer"
+          :aria-label="t('buttons.pureSwitchLanguage') || 'Switch language'"
+        >
+          <GlobalizationIcon class="w-[18px] h-[18px] outline-hidden" />
+        </button>
         <template #dropdown>
           <el-dropdown-menu class="translation">
             <el-dropdown-item
@@ -114,12 +118,15 @@ onMounted(async () => {
       <LayNotice id="header-notice" />
       <!-- 退出登录 -->
       <el-dropdown trigger="click">
-        <span class="el-dropdown-link navbar-bg-hover select-none">
+        <button
+          type="button"
+          class="el-dropdown-link navbar-bg-hover select-none border-0 bg-transparent"
+        >
           <img :src="userStore.avatar || userAvatar" :style="avatarsStyle" />
           <p v-if="userStore.nickname || username" class="dark:text-white">
             {{ userStore.nickname || username }}
           </p>
-        </span>
+        </button>
         <template #dropdown>
           <el-dropdown-menu class="logout">
             <el-dropdown-item @click="showProfileModal">
@@ -136,13 +143,15 @@ onMounted(async () => {
           </el-dropdown-menu>
         </template>
       </el-dropdown>
-      <span
-        class="set-icon navbar-bg-hover"
+      <button
+        type="button"
+        class="set-icon navbar-bg-hover border-0 bg-transparent"
         :title="t('buttons.pureOpenSystemSet')"
+        :aria-label="t('buttons.pureOpenSystemSet')"
         @click="onPanel"
       >
         <IconifyIconOffline :icon="Setting" />
-      </span>
+      </button>
     </div>
   </div>
 
@@ -169,7 +178,7 @@ onMounted(async () => {
     justify-content: flex-end;
     min-width: 280px;
     height: 48px;
-    color: #000000d9;
+    color: var(--el-text-color-primary);
 
     .el-dropdown-link {
       display: flex;
@@ -177,7 +186,7 @@ onMounted(async () => {
       justify-content: space-around;
       height: 48px;
       padding: 10px;
-      color: #000000d9;
+      color: var(--el-text-color-primary);
       cursor: pointer;
 
       p {

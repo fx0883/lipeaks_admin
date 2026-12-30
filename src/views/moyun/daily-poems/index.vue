@@ -144,6 +144,30 @@ async function onDelete(row: any) {
   }
 }
 
+const publishingId = ref<string | null>(null);
+async function onPublish(row: any) {
+  if (publishingId.value) return;
+  try {
+    await ElMessageBox.confirm(`确认发布每日诗签（${row.display_date}）？`, "发布确认", {
+      type: "warning",
+      confirmButtonText: "确认发布",
+      cancelButtonText: "取消"
+    });
+  } catch {
+    return;
+  }
+  publishingId.value = row.id;
+  try {
+    await publishDailyPoem(row.id);
+    ElMessage.success("每日诗签已发布");
+    await load();
+  } catch (err: any) {
+    ElMessage.error(err?.message || "发布失败，请稍后重试");
+  } finally {
+    publishingId.value = null;
+  }
+}
+
 onMounted(load);
 </script>
 
@@ -167,7 +191,9 @@ onMounted(load);
             v-if="row.status !== 'published'"
             link
             type="success"
-            @click="publishDailyPoem(row.id).then(load)"
+            @click="onPublish(row)"
+            :loading="publishingId === row.id"
+            :disabled="publishingId !== null && publishingId !== row.id"
           >
             发布
           </el-button>
@@ -200,7 +226,7 @@ onMounted(load);
         @change="load"
       />
     </div>
-    <el-dialog v-model="dialog" :title="editingId ? '编辑每日诗签' : '新增每日诗签'" width="580px">
+    <el-dialog v-model="dialog" :title="editingId ? '编辑每日诗签' : '新增每日诗签'" width="min(580px, 94vw)">
       <el-form label-width="120px">
         <el-form-item label="展示日期">
           <el-date-picker v-model="form.display_date" value-format="YYYY-MM-DD" />

@@ -112,7 +112,11 @@ watch(
         :key="item.path"
         class="inline! items-stretch!"
       >
-        <a @click.prevent="handleLink(item)">
+        <a
+          :href="item.path"
+          @click.prevent="handleLink(item)"
+          @keydown.enter.prevent="handleLink(item)"
+        >
           {{ transformI18n(item.meta.title) }}
         </a>
       </el-breadcrumb-item>

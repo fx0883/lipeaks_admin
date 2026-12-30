@@ -374,6 +374,7 @@ import {
 } from "@/api/modules/license";
 // 移除租户管理API导入，编辑许可证时不应修改租户
 import logger from "@/utils/logger";
+import { http } from "@/utils/http";
 
 const { t } = useI18n();
 const router = useRouter();
@@ -633,11 +634,10 @@ const updateFormValidity = () => {
 const testApiConnection = async () => {
   try {
     logger.debug("[LicenseEdit] 测试API连接");
-    // 尝试调用一个简单的API来测试连接
-    const testResponse = await fetch('/api/v1/health/', { method: 'GET' });
-    logger.debug("[LicenseEdit] API健康检查", { 
-      status: testResponse.status,
-      ok: testResponse.ok 
+    // 统一走 http 客户端探测连接健康状态
+    const testResponse = await http.get<any, any>("/health/");
+    logger.debug("[LicenseEdit] API健康检查", {
+      success: Boolean(testResponse?.success ?? true)
     });
   } catch (error) {
     logger.error("[LicenseEdit] API连接测试失败", error);

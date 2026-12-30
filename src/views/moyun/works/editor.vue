@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import {
   createMoyunWork,
   fetchAdminWorkMediaBlob,
@@ -44,6 +44,8 @@ const audioPreviewUrls = reactive<Record<"audio-normal" | "audio-slow", string>>
   "audio-normal": "",
   "audio-slow": ""
 });
+const saving = ref(false);
+const publishing = ref(false);
 const mediaPaths = reactive<Record<string, string>>({
   "audio-normal": "",
   "audio-slow": "",
@@ -264,6 +266,8 @@ async function onSave() {
   if (!provenance.ok) return;
 
   const isPublished = workStatus.value === "published";
+  if (saving.value) return;
+  saving.value = true;
   const payload: Record<string, any> = {
     cipai_hans: form.cipai_hans,
     cipai_hant: form.cipai_hant,
@@ -328,7 +332,10 @@ async function onSave() {
     if (err?.data?.errors && Array.isArray(err.data.errors)) {
       validationErrors.value = err.data.errors;
     }
+    ElMessage.error(err?.message || "发布失败，请检查校验错误后重试");
     throw err;
+  } finally {
+    saving.value = false;
   }
 }
 
@@ -340,7 +347,21 @@ async function onValidate() {
 }
 
 async function onPublish() {
-  if (!workId.value) return;
+  if (!workId.value || publishing.value) return;
+  try {
+    await ElMessageBox.confirm(
+      `确认发布《${form.title_hans || form.slug}》？发布后将立即对线上用户可见并触发前台 ISR 刷新。`,
+      "发布确认",
+      {
+        type: "warning",
+        confirmButtonText: "确认发布",
+        cancelButtonText: "取消"
+      }
+    );
+  } catch {
+    return;
+  }
+  publishing.value = true;
   try {
     const res = await publishMoyunWork(workId.value);
     workStatus.value = res.data.status;
@@ -351,7 +372,10 @@ async function onPublish() {
     if (err?.data?.errors && Array.isArray(err.data.errors)) {
       validationErrors.value = err.data.errors;
     }
+    ElMessage.error(err?.message || "发布失败，请检查校验错误后重试");
     throw err;
+  } finally {
+    publishing.value = false;
   }
 }
 
@@ -453,7 +477,7 @@ onMounted(loadWork);
         </div>
         <div class="flex gap-2">
           <el-button @click="router.push('/moyun/works')">返回列表</el-button>
-          <el-button type="primary" @click="onSave">保存草稿</el-button>
+          <el-button type="primary" :loading="saving" :disabled="publishing" @click="onSave">保存草稿</el-button>
           <el-button :disabled="!workId" @click="onValidate">
             发布前校验
           </el-button>
@@ -466,7 +490,8 @@ onMounted(loadWork);
           </el-button>
           <el-button
             type="success"
-            :disabled="!workId || workStatus === 'published'"
+            :loading="publishing"
+            :disabled="!workId || workStatus === 'published' || saving"
             @click="onPublish"
           >
             发布

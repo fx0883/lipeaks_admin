@@ -23,8 +23,12 @@ const toggleClick = () => {
 </script>
 
 <template>
-  <div
-    class="px-3 mr-1 navbar-bg-hover"
+  <button
+    type="button"
+    class="px-3 mr-1 navbar-bg-hover cursor-pointer border-0 bg-transparent"
+    :aria-label="
+      isActive ? t('buttons.pureClickCollapse') : t('buttons.pureClickExpand')
+    "
     :title="
       isActive ? t('buttons.pureClickCollapse') : t('buttons.pureClickExpand')
     "
@@ -34,5 +38,5 @@ const toggleClick = () => {
       :icon="isActive ? MenuFold : MenuUnfold"
       class="inline-block! align-middle hover:text-primary dark:hover:text-white!"
     />
-  </div>
+  </button>
 </template>

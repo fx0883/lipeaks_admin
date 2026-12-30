@@ -242,6 +242,7 @@ import {
 } from '@element-plus/icons-vue'
 import type { UploadInstance, UploadProps, UploadUserFile } from 'element-plus'
 import { getToken } from '@/utils/auth'
+import { http } from '@/utils/http'
 
 export interface BulkImportProps {
   modelValue: boolean
@@ -300,9 +301,10 @@ const importing = ref(false)
 
 // Upload configuration
 const uploadUrl = computed(() => props.importUrl)
-const uploadHeaders = computed(() => ({
-  'Authorization': `Bearer ${getToken()}`
-}))
+const uploadHeaders = computed(() => {
+  const token = getToken()?.accessToken
+  return token ? { Authorization: `Bearer ${token}` } : {}
+})
 const uploadData = computed(() => ({
   resource_type: props.resourceType
 }))
@@ -332,28 +334,22 @@ const previewColumns = computed(() => {
   return columnMap[props.resourceType] || []
 })
 
-// Download template
+// Download template (统一走 http 客户端以携带租户头、鉴权与 401 刷新拦截)
 const downloadTemplate = async () => {
   downloading.value = true
   try {
-    const response = await fetch(props.templateUrl, {
-      headers: { 'Authorization': `Bearer ${getToken()}` }
+    const blob = await http.request<Blob>('get', props.templateUrl, {
+      responseType: 'blob'
     })
-    
-    if (response.ok) {
-      const blob = await response.blob()
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `${props.resourceType}_import_template.xlsx`
-      a.click()
-      window.URL.revokeObjectURL(url)
-      
-      templateDownloaded.value = true
-      ElMessage.success(t('license.common.downloadTemplateSuccess'))
-    } else {
-      throw new Error('Download failed')
-    }
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${props.resourceType}_import_template.xlsx`
+    a.click()
+    window.URL.revokeObjectURL(url)
+
+    templateDownloaded.value = true
+    ElMessage.success(t('license.common.downloadTemplateSuccess'))
   } catch (error) {
     ElMessage.error(t('license.common.downloadTemplateFailed'))
   } finally {
@@ -426,29 +422,22 @@ const handleUploadError: UploadProps['onError'] = (error) => {
   ElMessage.error(t('license.common.uploadFailed'))
 }
 
-// Perform import
+// Perform import (统一走 http 客户端以携带租户头、鉴权与 401 刷新拦截)
 const performImport = async () => {
   importing.value = true
   try {
-    // Call actual import API
-    const response = await fetch(`${props.importUrl}/execute`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${getToken()}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
+    const res = await http.post<any, any>(`${props.importUrl}/execute`, {
+      data: {
         resource_type: props.resourceType,
         file_id: (fileList.value[0]?.response as any)?.file_id
-      })
+      }
     })
-    
-    const result = await response.json()
-    
+    const result = res?.data ?? res ?? {}
+
     importResult.value = {
       success: result.success_count > 0,
-      title: result.success_count > 0 ? 
-        t('license.common.importSuccess') : 
+      title: result.success_count > 0 ?
+        t('license.common.importSuccess') :
         t('license.common.importFailed'),
       subtitle: t('license.common.importResultDesc', {
         success: result.success_count,

@@ -202,6 +202,30 @@ async function onExportSnapshot() {
   ElMessage.success(`已导出快照 ${res.data.version}（${res.data.count} 字）`);
 }
 
+const publishingHanziId = ref<string | null>(null);
+async function onPublishHanzi(row: any) {
+  if (publishingHanziId.value) return;
+  try {
+    await ElMessageBox.confirm(`确认发布汉字条目「${row.char_hans || row.codepoint_hex}」？`, "发布确认", {
+      type: "warning",
+      confirmButtonText: "确认发布",
+      cancelButtonText: "取消"
+    });
+  } catch {
+    return;
+  }
+  publishingHanziId.value = row.id;
+  try {
+    await publishMoyunHanzi(row.id);
+    ElMessage.success("汉字条目已发布");
+    await loadHanzi();
+  } catch (err: any) {
+    ElMessage.error(err?.message || "发布失败，请稍后重试");
+  } finally {
+    publishingHanziId.value = null;
+  }
+}
+
 onMounted(load);
 </script>
 
@@ -229,7 +253,9 @@ onMounted(load);
                 v-if="row.status !== 'published'"
                 link
                 type="success"
-                @click="publishMoyunHanzi(row.id).then(loadHanzi)"
+                @click="onPublishHanzi(row)"
+                :loading="publishingHanziId === row.id"
+                :disabled="publishingHanziId !== null && publishingHanziId !== row.id"
               >
                 发布
               </el-button>
@@ -304,7 +330,7 @@ onMounted(load);
         </div>
       </el-tab-pane>
     </el-tabs>
-    <el-drawer v-model="drawerOpen" title="编辑汉字专论" size="520px">
+    <el-drawer v-model="drawerOpen" title="编辑汉字专论" size="min(520px, 95vw)">
       <el-form label-width="110px">
         <el-form-item label="Hex Codepoint">
           <el-input v-model="form.codepoint_hex" />

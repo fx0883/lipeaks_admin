@@ -80,10 +80,14 @@ export const useAdminUserStore = defineStore("adminUser", {
       try {
         const response = await getAdminUserList(params);
         if (response.success) {
-          // 处理分页数据结构适配
+          // 处理分页数据结构适配（统一兼容 StandardResultsSetPagination 与旧版 DRF 分页）
           if (response.data && 'results' in response.data) {
+            const totalCount =
+              (response.data as any).pagination?.count ??
+              response.data.count ??
+              0;
             this.adminUserList = {
-              total: response.data.count || 0,
+              total: totalCount,
               page: params.page || 1,
               limit: params.page_size || 10,
               data: response.data.results || []

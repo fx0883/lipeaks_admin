@@ -47,10 +47,33 @@ function onFilterChange() {
   load();
 }
 
+const publishingId = ref<string | null>(null);
+
 async function onPublish(row: ReadingWork) {
-  await publishMoyunWork(row.id);
-  ElMessage.success("已发布并触发前台 ISR 刷新");
-  await load();
+  if (publishingId.value) return;
+  try {
+    await ElMessageBox.confirm(
+      `确认发布《${row.title_hans || row.slug}》？发布后将立即对线上用户可见并触发前台 ISR 刷新。`,
+      "发布确认",
+      {
+        type: "warning",
+        confirmButtonText: "确认发布",
+        cancelButtonText: "取消"
+      }
+    );
+  } catch {
+    return;
+  }
+  publishingId.value = row.id;
+  try {
+    await publishMoyunWork(row.id);
+    ElMessage.success("已发布并触发前台 ISR 刷新");
+    await load();
+  } catch (err: any) {
+    ElMessage.error(err?.message || "发布失败，请稍后重试");
+  } finally {
+    publishingId.value = null;
+  }
 }
 
 async function onUnpublish(row: ReadingWork) {
@@ -193,6 +216,8 @@ onMounted(load);
             v-if="row.status !== 'published'"
             link
             type="success"
+            :loading="publishingId === row.id"
+            :disabled="publishingId !== null && publishingId !== row.id"
             @click="onPublish(row)"
           >
             发布

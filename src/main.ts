@@ -26,19 +26,12 @@ import { registerGlobalComponents } from "@/components";
 // 初始化日志配置
 logger.configure({
   enabled: true,
-  level: logger.LogLevel.DEBUG,
-  apiLogging: true,
-  apiLogFullResponse: true,
+  level: import.meta.env.DEV ? logger.LogLevel.DEBUG : logger.LogLevel.WARN,
+  apiLogging: import.meta.env.DEV,
+  apiLogFullResponse: import.meta.env.DEV,
   useColors: true,
   consoleOutput: true // 设置为false可以禁止输出到控制台
 });
-
-// 测试日志输出
-console.log("原生console.log测试");
-logger.debug("测试日志输出 - DEBUG");
-logger.info("测试日志输出 - INFO");
-logger.warn("测试日志输出 - WARN");
-logger.error("测试日志输出 - ERROR");
 
 // 引入重置样式
 import "./style/reset.scss";
@@ -107,11 +100,4 @@ getPlatformConfig(app).then(async config => {
     .use(PureDescriptions)
     .use(useEcharts);
   app.mount("#app");
-
-  // 应用挂载后再次测试日志
-  console.log("应用挂载后 - 原生console.log测试");
-  logger.debug("应用挂载后 - 测试日志输出 - DEBUG");
-  logger.info("应用挂载后 - 测试日志输出 - INFO");
-  logger.warn("应用挂载后 - 测试日志输出 - WARN");
-  logger.error("应用挂载后 - 测试日志输出 - ERROR");
 });

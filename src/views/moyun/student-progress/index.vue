@@ -148,29 +148,29 @@ onMounted(() => {
   <div>
     <el-card shadow="never" class="mb-4">
       <div class="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <div class="rounded border border-gray-200 bg-gray-50 p-4">
-          <div class="text-xs text-gray-500">总学员数</div>
-          <div class="mt-1 text-2xl font-semibold text-gray-900">
+        <div class="rounded border border-gray-200 dark:border-[var(--el-border-color)] bg-gray-50 dark:bg-[var(--el-fill-color-light)] p-4">
+          <div class="text-xs text-gray-500 dark:text-[var(--el-text-color-secondary)]">总学员数</div>
+          <div class="mt-1 text-2xl font-semibold text-gray-900 dark:text-[var(--el-text-color-primary)]">
             {{ summary.total_students }}
           </div>
         </div>
-        <div class="rounded border border-gray-200 bg-gray-50 p-4">
-          <div class="text-xs text-gray-500">活跃学习学员</div>
+        <div class="rounded border border-gray-200 dark:border-[var(--el-border-color)] bg-gray-50 dark:bg-[var(--el-fill-color-light)] p-4">
+          <div class="text-xs text-gray-500 dark:text-[var(--el-text-color-secondary)]">活跃学习学员</div>
           <div class="mt-1 text-2xl font-semibold text-blue-700">
             {{ summary.active_students }}
           </div>
-          <div class="mt-0.5 text-xs text-gray-500">
+          <div class="mt-0.5 text-xs text-gray-500 dark:text-[var(--el-text-color-secondary)]">
             已完课 {{ summary.students_with_completions }} 人
           </div>
         </div>
-        <div class="rounded border border-gray-200 bg-gray-50 p-4">
-          <div class="text-xs text-gray-500">当前范围已发布课时</div>
-          <div class="mt-1 text-2xl font-semibold text-gray-900">
+        <div class="rounded border border-gray-200 dark:border-[var(--el-border-color)] bg-gray-50 dark:bg-[var(--el-fill-color-light)] p-4">
+          <div class="text-xs text-gray-500 dark:text-[var(--el-text-color-secondary)]">当前范围已发布课时</div>
+          <div class="mt-1 text-2xl font-semibold text-gray-900 dark:text-[var(--el-text-color-primary)]">
             {{ summary.total_published_lessons }}
           </div>
         </div>
-        <div class="rounded border border-gray-200 bg-gray-50 p-4">
-          <div class="text-xs text-gray-500">累计完课人次</div>
+        <div class="rounded border border-gray-200 dark:border-[var(--el-border-color)] bg-gray-50 dark:bg-[var(--el-fill-color-light)] p-4">
+          <div class="text-xs text-gray-500 dark:text-[var(--el-text-color-secondary)]">累计完课人次</div>
           <div class="mt-1 text-2xl font-semibold text-green-700">
             {{ summary.total_lesson_completions }}
           </div>
@@ -183,7 +183,7 @@ onMounted(() => {
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <span class="font-medium">学员课程进度（只读）</span>
-            <span class="ml-3 text-xs text-gray-500">
+            <span class="ml-3 text-xs text-gray-500 dark:text-[var(--el-text-color-secondary)]">
               按墨韵租户隔离统计 · 点击「查看详情」核对学员逐课完成与步骤状态
             </span>
           </div>
@@ -240,10 +240,10 @@ onMounted(() => {
       <el-table v-loading="loading" :data="rows" stripe>
         <el-table-column label="学员" min-width="220">
           <template #default="{ row }">
-            <div class="font-medium text-gray-900">
+            <div class="font-medium text-gray-900 dark:text-[var(--el-text-color-primary)]">
               {{ row.nick_name || row.username }}
             </div>
-            <div class="text-xs text-gray-500">
+            <div class="text-xs text-gray-500 dark:text-[var(--el-text-color-secondary)]">
               {{ row.email }}
               <span v-if="row.nick_name && row.username !== row.email">
                 · {{ row.username }}
@@ -261,7 +261,7 @@ onMounted(() => {
                 class="flex-1"
               />
             </div>
-            <div class="mt-0.5 text-xs text-gray-500">
+            <div class="mt-0.5 text-xs text-gray-500 dark:text-[var(--el-text-color-secondary)]">
               已学完 {{ row.completed_count }} / {{ row.total_lessons }} 课
             </div>
           </template>
@@ -271,7 +271,7 @@ onMounted(() => {
           <template #default="{ row }">
             <span class="text-blue-700">{{ row.in_progress_count }}</span>
             <span class="mx-1 text-gray-400">/</span>
-            <span class="text-gray-600">{{ row.not_started_count }}</span>
+            <span class="text-gray-600 dark:text-[var(--el-text-color-regular)]">{{ row.not_started_count }}</span>
           </template>
         </el-table-column>
 
@@ -286,7 +286,7 @@ onMounted(() => {
 
         <el-table-column label="诗词 / 练字" width="120" align="center">
           <template #default="{ row }">
-            <span class="text-xs text-gray-600">
+            <span class="text-xs text-gray-600 dark:text-[var(--el-text-color-regular)]">
               已读 {{ row.read_works_count }} · 练字
               {{ row.practiced_chars_count }}
             </span>
@@ -323,22 +323,22 @@ onMounted(() => {
     <el-drawer
       v-model="drawerVisible"
       :title="`学员学习明细 · ${detailDisplayName}`"
-      size="820px"
+      size="min(820px, 95vw)"
     >
       <div v-loading="detailLoading" class="space-y-4">
         <template v-if="detail">
-          <div class="rounded border border-gray-200 bg-gray-50 p-4">
+          <div class="rounded border border-gray-200 dark:border-[var(--el-border-color)] bg-gray-50 dark:bg-[var(--el-fill-color-light)] p-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div class="text-base font-semibold text-gray-900">
+                <div class="text-base font-semibold text-gray-900 dark:text-[var(--el-text-color-primary)]">
                   {{ detail.member.nick_name || detail.member.username }}
                 </div>
-                <div class="text-xs text-gray-500">
+                <div class="text-xs text-gray-500 dark:text-[var(--el-text-color-secondary)]">
                   {{ detail.member.email }} · 注册于
                   {{ formatTime(detail.member.date_joined) }}
                 </div>
               </div>
-              <div class="text-xs text-gray-600">
+              <div class="text-xs text-gray-600 dark:text-[var(--el-text-color-regular)]">
                 已读诗词/蒙学 {{ detail.study_activity.read_works_count }} ·
                 随堂测验 {{ detail.study_activity.completed_quizzes_count }} ·
                 练字 {{ detail.study_activity.practiced_chars_count }}
@@ -349,7 +349,7 @@ onMounted(() => {
                 :percentage="detail.summary.completion_pct"
                 :stroke-width="10"
               />
-              <div class="mt-1 flex flex-wrap gap-4 text-xs text-gray-600">
+              <div class="mt-1 flex flex-wrap gap-4 text-xs text-gray-600 dark:text-[var(--el-text-color-regular)]">
                 <span>
                   已学完：<strong>{{ detail.summary.completed_count }}</strong>
                   / {{ detail.summary.total_lessons }}
@@ -381,15 +381,15 @@ onMounted(() => {
               class="rounded border p-3 text-left transition"
               :class="
                 detailLevelSlug === lv.level_slug
-                  ? 'border-blue-600 bg-blue-50'
-                  : 'border-gray-200 bg-white hover:border-blue-300'
+                  ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/40'
+                  : 'border-gray-200 dark:border-[var(--el-border-color)] bg-white dark:bg-[var(--el-bg-color)] hover:border-blue-300'
               "
               @click="selectDetailLevel(lv.level_slug)"
             >
-              <div class="text-xs font-medium text-gray-900">
+              <div class="text-xs font-medium text-gray-900 dark:text-[var(--el-text-color-primary)]">
                 {{ lv.title_zh || lv.title_en }}
               </div>
-              <div class="mt-1 text-xs text-gray-500">
+              <div class="mt-1 text-xs text-gray-500 dark:text-[var(--el-text-color-secondary)]">
                 {{ lv.completed_count }} / {{ lv.total_lessons }} 已学完 ·
                 {{ lv.completion_pct }}%
               </div>
@@ -435,10 +435,10 @@ onMounted(() => {
             </el-table-column>
             <el-table-column label="课程名称" min-width="190">
               <template #default="{ row }">
-                <div class="font-medium text-gray-900">
+                <div class="font-medium text-gray-900 dark:text-[var(--el-text-color-primary)]">
                   {{ row.title_hans || row.title_en }}
                 </div>
-                <div class="text-xs text-gray-500">{{ row.title_en }}</div>
+                <div class="text-xs text-gray-500 dark:text-[var(--el-text-color-secondary)]">{{ row.title_en }}</div>
               </template>
             </el-table-column>
             <el-table-column label="状态" width="130">

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onMounted, reactive, ref } from "vue";
 import {
   listOpsDeletions,
   listOpsExports,
@@ -31,14 +31,6 @@ const quarantineLogs = ref<any[]>([]);
 const quarantinePage = ref(1);
 const quarantineSize = ref(20);
 const quarantineTotal = ref(0);
-
-async function handleForbidden(err: any) {
-  if (err?.code === 4003 || err?.error_code === "AUTH_PERMISSION_DENIED") {
-    forbidden.value = true;
-    return true;
-  }
-  return false;
-}
 
 async function loadSamplePacks() {
   const s = await listOpsSamplePacks({
@@ -76,19 +68,61 @@ async function loadQuarantine() {
   quarantineTotal.value = q.data.pagination?.count ?? q.data.count ?? 0;
 }
 
+const tabErrors = reactive<Record<string, string>>({
+  sample: "",
+  exports: "",
+  deletions: "",
+  quarantine: ""
+});
+
+async function runTabPagination(
+  key: keyof typeof tabErrors,
+  loader: () => Promise<void>
+) {
+  tabErrors[key] = "";
+  try {
+    await loader();
+  } catch (err: any) {
+    const code = err?.code ?? err?.response?.status;
+    if (code === 403 || code === 4003) {
+      tabErrors[key] = "当前账号无权查看此项监控数据";
+    } else {
+      tabErrors[key] = err?.message || "加载失败，请重试";
+    }
+  }
+}
+
 async function load() {
   loading.value = true;
   forbidden.value = false;
+  tabErrors.sample = "";
+  tabErrors.exports = "";
+  tabErrors.deletions = "";
+  tabErrors.quarantine = "";
   try {
-    await Promise.all([
-      loadSamplePacks(),
-      loadExports(),
-      loadDeletions(),
-      loadQuarantine()
-    ]);
-  } catch (err: any) {
-    if (await handleForbidden(err)) return;
-    throw err;
+    const tasks: Array<{ key: string; run: () => Promise<void> }> = [
+      { key: "sample", run: loadSamplePacks },
+      { key: "exports", run: loadExports },
+      { key: "deletions", run: loadDeletions },
+      { key: "quarantine", run: loadQuarantine }
+    ];
+    const results = await Promise.allSettled(tasks.map(t => t.run()));
+    let forbiddenCount = 0;
+    results.forEach((res, idx) => {
+      if (res.status === "rejected") {
+        const err: any = res.reason;
+        const code = err?.code ?? err?.response?.status;
+        if (code === 403 || code === 4003) {
+          forbiddenCount += 1;
+          tabErrors[tasks[idx].key] = "当前账号无权查看此项监控数据";
+        } else {
+          tabErrors[tasks[idx].key] = err?.message || "加载失败，请重试";
+        }
+      }
+    });
+    if (forbiddenCount === tasks.length) {
+      forbidden.value = true;
+    }
   } finally {
     loading.value = false;
   }
@@ -114,6 +148,13 @@ onMounted(load);
     />
     <el-tabs v-else v-model="tab" v-loading="loading">
       <el-tab-pane label="试读包" name="sample">
+        <el-alert
+          v-if="tabErrors.sample"
+          type="warning"
+          :closable="false"
+          :title="tabErrors.sample"
+          class="mb-3"
+        />
         <el-table :data="samplePacks" stripe>
           <el-table-column prop="masked_email" label="邮箱(脱敏)" width="180" />
           <el-table-column prop="pack_name" label="试读包" min-width="180" />
@@ -128,11 +169,18 @@ onMounted(load);
             :total="sampleTotal"
             :page-sizes="[20, 50, 100]"
             layout="total, sizes, prev, pager, next"
-            @change="loadSamplePacks"
+            @change="runTabPagination('sample', loadSamplePacks)"
           />
         </div>
       </el-tab-pane>
       <el-tab-pane label="数据导出 ZIP" name="exports">
+        <el-alert
+          v-if="tabErrors.exports"
+          type="warning"
+          :closable="false"
+          :title="tabErrors.exports"
+          class="mb-3"
+        />
         <el-table :data="exportsList" stripe>
           <el-table-column prop="masked_email" label="邮箱(脱敏)" width="180" />
           <el-table-column prop="status" label="状态" width="130" />
@@ -147,11 +195,18 @@ onMounted(load);
             :total="exportsTotal"
             :page-sizes="[20, 50, 100]"
             layout="total, sizes, prev, pager, next"
-            @change="loadExports"
+            @change="runTabPagination('exports', loadExports)"
           />
         </div>
       </el-tab-pane>
       <el-tab-pane label="账号删除任务" name="deletions">
+        <el-alert
+          v-if="tabErrors.deletions"
+          type="warning"
+          :closable="false"
+          :title="tabErrors.deletions"
+          class="mb-3"
+        />
         <el-table :data="deletions" stripe>
           <el-table-column prop="status" label="状态" width="140" />
           <el-table-column prop="retry_count" label="重试次数" width="100" />
@@ -174,11 +229,18 @@ onMounted(load);
             :total="deletionsTotal"
             :page-sizes="[20, 50, 100]"
             layout="total, sizes, prev, pager, next"
-            @change="loadDeletions"
+            @change="runTabPagination('deletions', loadDeletions)"
           />
         </div>
       </el-tab-pane>
       <el-tab-pane label="Quarantine 清单" name="quarantine">
+        <el-alert
+          v-if="tabErrors.quarantine"
+          type="warning"
+          :closable="false"
+          :title="tabErrors.quarantine"
+          class="mb-3"
+        />
         <el-table :data="quarantineLogs" stripe>
           <el-table-column prop="deletion_id" label="Deletion ID" min-width="260" />
           <el-table-column prop="state" label="状态" width="130" />
@@ -192,7 +254,7 @@ onMounted(load);
             :total="quarantineTotal"
             :page-sizes="[20, 50, 100]"
             layout="total, sizes, prev, pager, next"
-            @change="loadQuarantine"
+            @change="runTabPagination('quarantine', loadQuarantine)"
           />
         </div>
       </el-tab-pane>

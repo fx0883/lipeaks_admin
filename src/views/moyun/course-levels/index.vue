@@ -249,7 +249,7 @@ onMounted(load);
     <el-dialog
       v-model="dialogVisible"
       :title="editingId ? '编辑课程级别' : '新建课程级别'"
-      width="620px"
+      width="min(620px, 94vw)"
     >
       <el-alert
         v-if="editingId && editingStatus === 'published'"

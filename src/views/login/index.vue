@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { useI18n } from "vue-i18n";
 import Motion from "./utils/motion";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { message } from "@/utils/message";
 import { loginRules } from "./utils/rule";
 import { ref, reactive, toRaw } from "vue";
 import { debounce } from "@pureadmin/utils";
 import { useNav } from "@/layout/hooks/useNav";
-import { useEventListener } from "@vueuse/core";
 import type { FormInstance } from "element-plus";
 import { $t, transformI18n } from "@/plugins/i18n";
 import { useLayout } from "@/layout/hooks/useLayout";
@@ -29,6 +28,7 @@ defineOptions({
   name: "Login"
 });
 
+const route = useRoute();
 const router = useRouter();
 const loading = ref(false);
 const disabled = ref(false);
@@ -44,9 +44,34 @@ const { title, getDropdownItemStyle, getDropdownItemClass } = useNav();
 const { locale, translationCh, translationEn } = useTranslationLang();
 
 const ruleForm = reactive({
-  username: "admin",
-  password: "admin_main"
+  username: "",
+  password: ""
 });
+
+function resolveSafeRedirect(raw: unknown, fallback: string): string {
+  if (typeof raw !== "string") return fallback;
+  const trimmed = raw.trim();
+  if (
+    !trimmed ||
+    !trimmed.startsWith("/") ||
+    trimmed.startsWith("//") ||
+    trimmed.startsWith("/\\") ||
+    /[\x00-\x1f\x7f]/.test(trimmed) ||
+    /^\/login(?:[/?#]|$)/.test(trimmed) ||
+    /^\/%2f/i.test(trimmed)
+  ) {
+    return fallback;
+  }
+  try {
+    const resolved = new URL(trimmed, window.location.origin);
+    if (resolved.origin !== window.location.origin) {
+      return fallback;
+    }
+    return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  } catch {
+    return fallback;
+  }
+}
 
 const onLogin = async (formEl: FormInstance | undefined) => {
   if (!formEl) return;
@@ -63,8 +88,12 @@ const onLogin = async (formEl: FormInstance | undefined) => {
             // 获取后端路由
             return initRouter().then(() => {
               disabled.value = true;
+              const target = resolveSafeRedirect(
+                route.query.redirect,
+                getTopMenu(true).path
+              );
               router
-                .push(getTopMenu(true).path)
+                .push(target)
                 .then(() => {
                   message(res.message || t("login.pureLoginSuccess"), { type: "success" });
                 })
@@ -88,14 +117,11 @@ const immediateDebounce: any = debounce(
   true
 );
 
-useEventListener(document, "keydown", ({ code }) => {
-  if (
-    ["Enter", "NumpadEnter"].includes(code) &&
-    !disabled.value &&
-    !loading.value
-  )
+const handleFormEnter = () => {
+  if (!disabled.value && !loading.value) {
     immediateDebounce(ruleFormRef.value);
-});
+  }
+};
 </script>
 
 <template>
@@ -159,6 +185,7 @@ useEventListener(document, "keydown", ({ code }) => {
             :model="ruleForm"
             :rules="loginRules"
             size="large"
+            @keyup.enter="handleFormEnter"
           >
             <Motion :delay="100">
               <el-form-item

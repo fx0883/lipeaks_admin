@@ -23,18 +23,16 @@ import {
   type StandardErrorResponse
 } from "./errorHandlers";
 import { tokenManager } from "./tokenManager";
+import { getApiBaseUrl } from "./config";
 import {
-  normalizeBaseUrl,
   normalizeMoyunHttpError,
   stripFormDataContentType
 } from "./moyunCompat";
 
 // 相关配置请参考：www.axios-js.com/zh-cn/docs/#axios-request-config-1
 const defaultConfig: AxiosRequestConfig = {
-  // 请求基础地址
-  baseURL: normalizeBaseUrl(
-    import.meta.env.VITE_BASE_API || "http://43.142.76.105:8000/api/v1"
-  ),
+  // 请求基础地址（统一走 config.ts，严禁硬编码公网 IP）
+  baseURL: getApiBaseUrl(),
   // 请求超时时间
   timeout: 10000,
   headers: {
@@ -144,29 +142,11 @@ class PureHttp {
   /** 是否正在刷新Token */
   private static isRefreshing = false;
 
-  /** 等待Token刷新的请求队列 */
-  private static pendingRequests: Array<() => Promise<void>> = [];
-
   /** 初始化配置对象 */
   private static initConfig: PureHttpRequestConfig = {};
 
   /** 保存当前`Axios`实例对象 */
   private static axiosInstance: AxiosInstance = Axios.create(defaultConfig);
-
-  /** 重连原始请求 */
-  private static retryOriginalRequest(config: PureHttpRequestConfig) {
-    return new Promise(resolve => {
-      PureHttp.pendingRequests.push(() => {
-        // 获取新token
-        const token = localStorage.getItem("access_token");
-        if (token) {
-          config.headers["Authorization"] = `Bearer ${token}`;
-        }
-        resolve(config);
-        return Promise.resolve();
-      });
-    });
-  }
 
   /** 请求拦截 */
   private httpInterceptorsRequest(): void {
@@ -478,12 +458,22 @@ class PureHttp {
               }
             }
           } else if (status === 403) {
-            const errorCode = getErrorCode(4003);
+            const respData = (error.response.data && typeof error.response.data === "object")
+              ? (error.response.data as Record<string, any>)
+              : {};
+            const defaultErrorCode = getErrorCode(4003);
+            const errorCode =
+              typeof respData.error_code === "string" && respData.error_code.trim()
+                ? respData.error_code.trim()
+                : defaultErrorCode;
             errorResponse = {
               success: false,
-              code: 4003,
-              message: getUserFriendlyMessage(errorCode, "没有权限执行此操作"),
-              data: error.response.data,
+              code: typeof respData.code === "number" ? respData.code : 4003,
+              message:
+                (typeof respData.message === "string" && respData.message.trim())
+                  ? respData.message.trim()
+                  : getUserFriendlyMessage(defaultErrorCode, "没有权限执行此操作"),
+              data: "data" in respData ? respData.data : null,
               error_code: errorCode
             };
           } else if (

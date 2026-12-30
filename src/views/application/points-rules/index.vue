@@ -144,7 +144,7 @@ const handleDelete = async (row: AppPointsRule) => {
           </template>
         </el-table-column>
         <el-table-column prop="event_type" label="监听事件" min-width="160">
-          <template #default="{ row }"><code class="text-xs bg-gray-100 px-1.5 py-0.5 rounded">{{ row.event_type }}</code></template>
+          <template #default="{ row }"><code class="text-xs bg-gray-100 dark:bg-[var(--el-fill-color)] px-1.5 py-0.5 rounded">{{ row.event_type }}</code></template>
         </el-table-column>
         <el-table-column label="单次积分" width="110" align="center">
           <template #default="{ row }">
@@ -155,7 +155,7 @@ const handleDelete = async (row: AppPointsRule) => {
         </el-table-column>
         <el-table-column label="防刷限额" min-width="180">
           <template #default="{ row }">
-            <div class="text-xs text-gray-600 space-y-0.5">
+            <div class="text-xs text-gray-600 dark:text-[var(--el-text-color-regular)] space-y-0.5">
               <div>日次: {{ row.max_times_per_day ?? "不限" }} / 日分上限: {{ row.daily_points_cap ?? "不限" }}</div>
               <div>同目标去重: {{ row.dedup_by_target ? "是" : "否" }} | 叠加倍率: {{ row.apply_multiplier ? "是" : "否" }}</div>
             </div>

@@ -10,12 +10,14 @@ function handleSearch() {
 
 <template>
   <div>
-    <div
-      class="search-container w-[40px] h-[48px] flex-c cursor-pointer navbar-bg-hover"
+    <button
+      type="button"
+      class="search-container w-[40px] h-[48px] flex-c cursor-pointer navbar-bg-hover border-0 bg-transparent"
+      aria-label="Search menus"
       @click="handleSearch"
     >
       <IconifyIconOffline icon="ri/search-line" />
-    </div>
+    </button>
     <SearchModal v-model:value="show" />
   </div>
 </template>

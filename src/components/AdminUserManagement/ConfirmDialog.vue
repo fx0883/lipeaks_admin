@@ -6,6 +6,7 @@ import {
   SuccessFilled,
   CircleCloseFilled
 } from "@element-plus/icons-vue";
+import { sanitizeHtml } from "@/utils/sanitizeHtml";
 import logger from "@/utils/logger";
 
 const props = defineProps<{
@@ -60,7 +61,7 @@ watch(
   <el-dialog
     v-model="dialogVisible"
     :title="title"
-    width="30%"
+    width="min(460px, 92vw)"
     :destroy-on-close="true"
     @close="handleClose"
     @open="logger.debug('ConfirmDialog打开事件被触发')"
@@ -73,7 +74,7 @@ watch(
         <success-filled v-else-if="type === 'success'" />
         <circle-close-filled v-else-if="type === 'error'" />
       </el-icon>
-      <p v-html="content"></p>
+      <p v-html="sanitizeHtml(content)"></p>
     </div>
     <template #footer>
       <span class="dialog-footer">

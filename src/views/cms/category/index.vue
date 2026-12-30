@@ -409,6 +409,7 @@ import {
   Warning
 } from "@element-plus/icons-vue";
 import { useCmsStore } from "@/store/modules/cms";
+import { http } from "@/utils/http";
 import { useApplicationStoreHook } from "@/store/modules/application";
 import type {
   Category,
@@ -547,16 +548,8 @@ const debugData = async () => {
   debugMode.value = !debugMode.value;
   if (debugMode.value) {
     try {
-      // 直接调用API获取数据进行比较
-      const response = await fetch(
-        "http://localhost:8000/api/v1/cms/categories/",
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("access_token")}`
-          }
-        }
-      );
-      const data = await response.json();
+      // 统一走 http 客户端获取分类数据进行比较（遵循鉴权与租户拦截器）
+      const data = await http.get<any, any>("/cms/categories/");
 
       // 检查树形数据结构
       const treeDataStructure = {

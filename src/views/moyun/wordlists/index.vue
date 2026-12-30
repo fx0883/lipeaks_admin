@@ -130,7 +130,7 @@ onMounted(load);
         @change="load"
       />
     </div>
-    <el-dialog v-model="dialog" title="编辑预置词表" width="560px">
+    <el-dialog v-model="dialog" title="编辑预置词表" width="min(560px, 94vw)">
       <el-form label-width="120px">
         <el-form-item label="Code"><el-input v-model="form.code" /></el-form-item>
         <el-form-item label="教材/册/单元">

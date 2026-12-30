@@ -231,7 +231,7 @@ const handleDelete = async (row: AppAchievementDefinition) => {
       </el-table>
     </el-card>
 
-    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑成就规则' : '新建成就规则'" width="720px">
+    <el-dialog v-model="dialogVisible" :title="isEdit ? '编辑成就规则' : '新建成就规则'" width="min(720px, 94vw)">
       <el-form label-width="120px">
         <el-row :gutter="16">
           <el-col :span="12"><el-form-item label="成就编码" required><el-input v-model="form.code" :disabled="isEdit" placeholder="如 FIRST_READ" /></el-form-item></el-col>

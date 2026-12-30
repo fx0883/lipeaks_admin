@@ -93,6 +93,30 @@ async function onDelete(row: any) {
   }
 }
 
+const publishingId = ref<string | null>(null);
+async function onPublish(row: any) {
+  if (publishingId.value) return;
+  try {
+    await ElMessageBox.confirm(`确认发布指南《${row.title_zh || row.slug}》？`, "发布确认", {
+      type: "warning",
+      confirmButtonText: "确认发布",
+      cancelButtonText: "取消"
+    });
+  } catch {
+    return;
+  }
+  publishingId.value = row.id;
+  try {
+    await publishMoyunGuide(row.id);
+    ElMessage.success("指南已发布");
+    await load();
+  } catch (err: any) {
+    ElMessage.error(err?.message || "发布失败，请稍后重试");
+  } finally {
+    publishingId.value = null;
+  }
+}
+
 onMounted(load);
 </script>
 
@@ -115,7 +139,9 @@ onMounted(load);
             v-if="row.status !== 'published'"
             link
             type="success"
-            @click="publishMoyunGuide(row.id).then(load)"
+            @click="onPublish(row)"
+            :loading="publishingId === row.id"
+            :disabled="publishingId !== null && publishingId !== row.id"
           >
             发布
           </el-button>
@@ -148,7 +174,7 @@ onMounted(load);
         @change="load"
       />
     </div>
-    <el-dialog v-model="dialog" title="编辑指南" width="640px">
+    <el-dialog v-model="dialog" title="编辑指南" width="min(640px, 94vw)">
       <el-form label-width="100px">
         <el-form-item label="Slug"><el-input v-model="form.slug" /></el-form-item>
         <el-form-item label="英文标题">

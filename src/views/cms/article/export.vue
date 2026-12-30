@@ -266,7 +266,7 @@
     <el-dialog
       v-model="progressDialog.visible"
       title="导出进度"
-      width="600px"
+      width="min(600px, 94vw)"
       :close-on-click-modal="false"
       :close-on-press-escape="false"
       :show-close="!exporting"
@@ -338,10 +338,10 @@
     <el-dialog
       v-model="previewDialog.visible"
       :title="previewDialog.article?.title"
-      width="800px"
+      width="min(800px, 94vw)"
       class="preview-dialog"
     >
-      <div class="preview-content" v-html="previewDialog.article?.content" />
+      <div class="preview-content" v-html="sanitizeHtml(previewDialog.article?.content)" />
     </el-dialog>
   </div>
 </template>
@@ -352,6 +352,7 @@ import { ElMessage } from 'element-plus';
 import { Search, Download } from '@element-plus/icons-vue';
 import { useCmsStoreHook } from '@/store/modules/cms';
 import { useErrorHandling } from '@/composables/useErrorHandling';
+import { sanitizeHtml } from '@/utils/sanitizeHtml';
 import { exportService, type ExportOptions, type ExportStats } from '@/utils/export/exportService';
 import { getCategoryList } from '@/api/modules/cms';
 import type { Article, Category, ArticleListParams } from '@/types/cms';

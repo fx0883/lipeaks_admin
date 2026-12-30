@@ -29,7 +29,10 @@ import logger from "@/utils/logger";
 const Layout = () => import("@/layout/index.vue");
 const IFrame = () => import("@/layout/frame.vue");
 // https://cn.vitejs.dev/guide/features.html#glob-import
-const modulesRoutes = import.meta.glob("/src/views/**/*.{vue,tsx}");
+const modulesRoutes = import.meta.glob([
+  "/src/views/**/*.{vue,tsx}",
+  "!/src/views/{able,about,chatai,codemirror,components,editor,flow-chart,ganttastic,guide,list,markdown,menuoverflow,nested,result,schema-form,table,tabs,vue-flow}/**"
+]);
 logger.debug(
   "[路由组件] 已导入的模块路由数量:",
   Object.keys(modulesRoutes).length

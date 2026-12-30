@@ -132,7 +132,7 @@
           </div>
         </div>
         <el-divider />
-        <div class="diff-container" v-html="diffResult"></div>
+        <div class="diff-container" v-html="sanitizeHtml(diffResult)"></div>
       </div>
     </el-dialog>
 
@@ -140,7 +140,7 @@
     <el-dialog
       v-model="confirmRestoreVisible"
       :title="$t('cms.article.confirmRestore')"
-      width="30%"
+      width="min(460px, 92vw)"
     >
       <span>{{
         $t("cms.article.confirmRestoreMessage", { version: selectedVersion })
@@ -170,6 +170,7 @@ import { useRouter, useRoute } from "vue-router";
 import { ElMessage } from "element-plus";
 import { Back } from "@element-plus/icons-vue";
 import { useCmsStoreHook } from "@/store/modules/cms";
+import { sanitizeHtml } from "@/utils/sanitizeHtml";
 import logger from "@/utils/logger";
 import type { ArticleVersion, Article } from "@/types/cms";
 import * as Diff from "diff";

@@ -4,6 +4,7 @@
  */
 
 import Axios from 'axios';
+import { getApiBaseUrl } from './config';
 import logger from '@/utils/logger';
 import { useUserStoreHook } from '@/store/modules/user';
 
@@ -147,9 +148,7 @@ export class TokenManager {
     try {
       logger.debug('开始刷新Token...');
 
-      const baseUrl = (
-        import.meta.env.VITE_BASE_API || "http://43.142.76.105:8000/api/v1"
-      ).replace(/\/+$/, "");
+      const baseUrl = getApiBaseUrl();
       const response = await Axios.post<RefreshTokenResponse>(
         `${baseUrl}/auth/refresh/`,
         { refresh_token: refreshToken },

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ElMessage } from "element-plus";
+import { ElMessage, ElMessageBox } from "element-plus";
 import {
   createCourseLesson,
   fetchAdminCourseCoachAudioBlob,
@@ -551,6 +551,19 @@ async function onSyncWordlist() {
 
 async function onPublish() {
   if (!lessonId.value) return;
+  try {
+    await ElMessageBox.confirm(
+      `确认发布课节「${form.title_hans || form.title_en || form.slug}」？发布后将锁定核心媒体耦合字段并触发前台 ISR 刷新。`,
+      "发布确认",
+      {
+        confirmButtonText: "确认发布",
+        cancelButtonText: "取消",
+        type: "warning"
+      }
+    );
+  } catch {
+    return;
+  }
   if (!(await onSave())) return;
   publishing.value = true;
   try {
@@ -629,7 +642,7 @@ onBeforeUnmount(() => {
           <el-tag v-if="form.pedagogy_version === 2" type="warning">
             v2 六步教学法
           </el-tag>
-          <span v-if="linkedWordlistCode" class="text-xs text-gray-500">
+          <span v-if="linkedWordlistCode" class="text-xs text-gray-500 dark:text-[var(--el-text-color-secondary)]">
             字表：{{ linkedWordlistCode }}
           </span>
         </div>
@@ -828,7 +841,7 @@ onBeforeUnmount(() => {
 
       <div class="mb-4 grid grid-cols-1 gap-4 md:grid-cols-2">
         <div>
-          <div class="mb-1 text-xs text-gray-600">
+          <div class="mb-1 text-xs text-gray-600 dark:text-[var(--el-text-color-regular)]">
             常速预览 (audio-normal): {{ mediaPaths["audio-normal"] || "未生成" }}
           </div>
           <audio
@@ -839,7 +852,7 @@ onBeforeUnmount(() => {
           />
         </div>
         <div>
-          <div class="mb-1 text-xs text-gray-600">
+          <div class="mb-1 text-xs text-gray-600 dark:text-[var(--el-text-color-regular)]">
             慢速预览 (audio-slow): {{ mediaPaths["audio-slow"] || "未生成" }}
           </div>
           <audio
@@ -851,15 +864,15 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div v-if="vocabMapEntries.length > 0" class="mb-4 rounded bg-gray-50 p-3">
-        <div class="mb-2 text-xs font-medium text-gray-700">
+      <div v-if="vocabMapEntries.length > 0" class="mb-4 rounded bg-gray-50 dark:bg-[var(--el-fill-color-light)] p-3">
+        <div class="mb-2 text-xs font-medium text-gray-700 dark:text-[var(--el-text-color-primary)]">
           词级与测验音频已就绪（{{ vocabMapEntries.length }} 条，点击按需试听）
         </div>
         <div class="flex flex-wrap gap-2">
           <div
             v-for="item in vocabMapEntries"
             :key="item.hash || item.term"
-            class="flex items-center gap-2 rounded border border-gray-200 bg-white px-2 py-1 text-xs"
+            class="flex items-center gap-2 rounded border border-gray-200 dark:border-[var(--el-border-color)] bg-white dark:bg-[var(--el-bg-color)] px-2 py-1 text-xs"
           >
             <span>{{ item.term }} ({{ item.duration_ms }}ms)</span>
             <el-button
@@ -881,15 +894,15 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <div v-if="coachMapEntries.length > 0" class="mb-4 rounded bg-gray-50 p-3">
-        <div class="mb-2 text-xs font-medium text-gray-700">
+      <div v-if="coachMapEntries.length > 0" class="mb-4 rounded bg-gray-50 dark:bg-[var(--el-fill-color-light)] p-3">
+        <div class="mb-2 text-xs font-medium text-gray-700 dark:text-[var(--el-text-color-primary)]">
           双语导师语音已就绪（{{ coachMapEntries.length }} 条，点击按需试听）
         </div>
         <div class="grid grid-cols-1 gap-2 md:grid-cols-2">
           <div
             v-for="item in coachMapEntries"
             :key="item.key"
-            class="flex items-center justify-between gap-2 rounded border border-gray-200 bg-white px-2 py-1 text-xs"
+            class="flex items-center justify-between gap-2 rounded border border-gray-200 dark:border-[var(--el-border-color)] bg-white dark:bg-[var(--el-bg-color)] px-2 py-1 text-xs"
           >
             <span>
               <strong>{{ item.stepKey }}</strong> · {{ item.lang.toUpperCase() }}
@@ -918,16 +931,16 @@ onBeforeUnmount(() => {
         <div
           v-for="k in mediaKinds"
           :key="k"
-          class="flex items-center justify-between gap-2 rounded bg-gray-50 px-3 py-2 text-xs"
+          class="flex items-center justify-between gap-2 rounded bg-gray-50 dark:bg-[var(--el-fill-color-light)] px-3 py-2 text-xs"
         >
           <div class="truncate">
             <strong>{{ k }}</strong>
-            <div class="truncate text-gray-500">
+            <div class="truncate text-gray-500 dark:text-[var(--el-text-color-secondary)]">
               {{ mediaPaths[k] || "空" }}
             </div>
           </div>
           <label
-            class="shrink-0"
+            class="shrink-0 focus-within:outline focus-within:outline-2 focus-within:outline-blue-500 focus-within:rounded px-1"
             :class="
               !lessonId || isPublishedLocked
                 ? 'cursor-not-allowed text-gray-400'
@@ -937,7 +950,7 @@ onBeforeUnmount(() => {
             上传
             <input
               type="file"
-              class="hidden"
+              class="sr-only"
               :accept="acceptForKind(k)"
               :disabled="!lessonId || isPublishedLocked"
               @change="onUpload(k, $event)"

@@ -325,7 +325,7 @@ onMounted(async () => {
     <el-card shadow="never" class="mb-4">
       <div class="flex flex-wrap justify-between items-center gap-4">
         <div class="flex items-center gap-3">
-          <span class="font-bold text-gray-700 whitespace-nowrap">当前所属应用：</span>
+          <span class="font-bold text-gray-700 dark:text-[var(--el-text-color-primary)] whitespace-nowrap">当前所属应用：</span>
           <el-select
             v-model="currentAppId"
             placeholder="请选择应用"
@@ -370,7 +370,7 @@ onMounted(async () => {
         <el-table-column label="成员信息" min-width="180">
           <template #default="{ row }">
             <div>
-              <div class="font-bold text-gray-800 text-sm">{{ row.member_username }}</div>
+              <div class="font-bold text-gray-800 dark:text-[var(--el-text-color-primary)] text-sm">{{ row.member_username }}</div>
               <div class="text-xs text-gray-400">{{ row.member_email || '无邮箱' }}</div>
             </div>
           </template>
@@ -405,7 +405,7 @@ onMounted(async () => {
 
         <el-table-column prop="total_points" label="历史总获得" width="130" align="right">
           <template #default="{ row }">
-            <span class="text-gray-600 text-sm">
+            <span class="text-gray-600 dark:text-[var(--el-text-color-regular)] text-sm">
               {{ row.total_points?.toLocaleString() }}
             </span>
           </template>
@@ -468,16 +468,16 @@ onMounted(async () => {
     <el-dialog
       v-model="adjustDialogVisible"
       title="应用积分人工调账"
-      width="500px"
+      width="min(500px, 94vw)"
       :close-on-click-modal="false"
     >
-      <div v-if="currentAccount" class="mb-4 p-3 bg-blue-50/50 rounded-lg text-sm">
+      <div v-if="currentAccount" class="mb-4 p-3 bg-blue-50/50 dark:bg-[var(--el-fill-color-light)] rounded-lg text-sm">
         <div class="flex justify-between">
-          <span class="text-gray-500">成员用户：</span>
+          <span class="text-gray-500 dark:text-[var(--el-text-color-secondary)]">成员用户：</span>
           <span class="font-bold">{{ currentAccount.member_username }}</span>
         </div>
         <div class="flex justify-between mt-1">
-          <span class="text-gray-500">当前可用积分：</span>
+          <span class="text-gray-500 dark:text-[var(--el-text-color-secondary)]">当前可用积分：</span>
           <span class="font-bold text-blue-600">{{ currentAccount.available_points }} 分</span>
         </div>
       </div>
@@ -526,7 +526,7 @@ onMounted(async () => {
     <el-drawer
       v-model="drawerVisible"
       :title="`积分流水明细 - ${currentAccount?.member_username || ''}`"
-      size="650px"
+      size="min(650px, 95vw)"
     >
       <el-table :data="accountRecords" v-loading="recordsLoading" stripe border>
         <el-table-column prop="created_at" label="时间" width="150">
@@ -559,7 +559,7 @@ onMounted(async () => {
 
         <el-table-column label="变动前后" width="130" align="center">
           <template #default="{ row }">
-            <span class="text-xs font-mono text-gray-500">
+            <span class="text-xs font-mono text-gray-500 dark:text-[var(--el-text-color-secondary)]">
               {{ row.balance_before }} ➔ {{ row.balance_after }}
             </span>
           </template>
@@ -583,11 +583,11 @@ onMounted(async () => {
     <el-drawer
       v-model="entitlementDrawerVisible"
       :title="`实时有效权益 - ${currentAccount?.member_username || ''}`"
-      size="720px"
+      size="min(720px, 95vw)"
     >
       <div v-loading="entitlementLoading" class="space-y-4">
         <template v-if="effectiveSnapshot">
-          <div class="grid grid-cols-3 gap-3 p-3 bg-gray-50 rounded-lg border text-sm">
+          <div class="grid grid-cols-3 gap-3 p-3 bg-gray-50 dark:bg-[var(--el-fill-color-light)] rounded-lg border text-sm">
             <div>
               <div class="text-xs text-gray-400">当前等级</div>
               <div
@@ -619,7 +619,7 @@ onMounted(async () => {
 
           <!-- 生效中的本应用 VIP 标签 -->
           <div>
-            <div class="text-xs font-semibold text-gray-600 mb-1.5">生效中的应用 VIP / 身份标签</div>
+            <div class="text-xs font-semibold text-gray-600 dark:text-[var(--el-text-color-regular)] mb-1.5">生效中的应用 VIP / 身份标签</div>
             <div v-if="effectiveSnapshot.active_vip_tags?.length" class="flex flex-wrap gap-2">
               <el-tag
                 v-for="vt in effectiveSnapshot.active_vip_tags"
@@ -638,7 +638,7 @@ onMounted(async () => {
           <!-- 临时特权授予 -->
           <div>
             <div class="flex justify-between items-center mb-1.5">
-              <span class="text-xs font-semibold text-gray-600">临时特权授予 (Grants)</span>
+              <span class="text-xs font-semibold text-gray-600 dark:text-[var(--el-text-color-regular)]">临时特权授予 (Grants)</span>
               <el-button type="primary" size="small" :icon="Plus" @click="openGrantDialog">
                 临时特权授予
               </el-button>
@@ -671,7 +671,7 @@ onMounted(async () => {
 
           <!-- 5 层合并后的能力矩阵 -->
           <div>
-            <div class="text-xs font-semibold text-gray-600 mb-1.5">5 层实时合并后的能力与配额</div>
+            <div class="text-xs font-semibold text-gray-600 dark:text-[var(--el-text-color-regular)] mb-1.5">5 层实时合并后的能力与配额</div>
             <el-table :data="entitlementFeatureRows" border stripe size="small">
               <el-table-column label="能力" min-width="140">
                 <template #default="{ row }">
@@ -715,7 +715,7 @@ onMounted(async () => {
     <el-dialog
       v-model="grantDialogVisible"
       title="授予临时应用特权"
-      width="480px"
+      width="min(480px, 94vw)"
       :close-on-click-modal="false"
     >
       <el-form label-width="100px">

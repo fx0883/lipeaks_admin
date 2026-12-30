@@ -43,7 +43,11 @@ import logger from "@/utils/logger";
  * 如何排除文件请看：https://cn.vitejs.dev/guide/features.html#negative-patterns
  */
 const modules: Record<string, any> = import.meta.glob(
-  ["./modules/**/*.ts", "!./modules/**/remaining.ts"],
+  [
+    "./modules/**/*.ts",
+    "!./modules/**/remaining.ts",
+    "!./modules/**/reference.ts"
+  ],
   {
     eager: true
   }
@@ -234,7 +238,16 @@ router.beforeEach((to: ToRouteType, _from) => {
         return true;
       } else {
         removeToken();
-        return { path: "/login" };
+        const redirectTarget =
+          to.fullPath &&
+          to.fullPath !== "/" &&
+          to.fullPath.startsWith("/") &&
+          !to.fullPath.startsWith("//")
+            ? to.fullPath
+            : undefined;
+        return redirectTarget
+          ? { path: "/login", query: { redirect: redirectTarget } }
+          : { path: "/login" };
       }
     } else {
       return true;
@@ -250,5 +263,21 @@ router.afterEach(to => {
   loadedPaths.add(to.path);
   NProgress.done();
 });
+
+// 仅在开发环境显式开启 VITE_ENABLE_DEV_REFERENCE=true 时动态挂载模板示例路由，
+// 使用条件 dynamic import 以支持生产死代码消除，避免 demo 大包进入 dist/
+if (
+  import.meta.env.DEV &&
+  import.meta.env.VITE_ENABLE_DEV_REFERENCE === "true"
+) {
+  import("./modules/reference").then(({ default: refRoutes }) => {
+    const list = Array.isArray(refRoutes) ? refRoutes : [refRoutes];
+    list.forEach(r => {
+      if (r && !router.hasRoute(r.name)) {
+        router.addRoute(r);
+      }
+    });
+  });
+}
 
 export default router;

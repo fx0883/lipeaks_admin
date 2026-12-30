@@ -15,7 +15,7 @@ import {
   type CourseLevel,
   type PinyinAudioClip
 } from "@/api/modules/moyun";
-import { normalizeBaseUrl } from "@/utils/http/moyunCompat";
+import { getMediaOrigin } from "@/utils/http/config";
 
 defineOptions({ name: "MoyunCourseLessons" });
 const router = useRouter();
@@ -43,12 +43,7 @@ const pyRegenId = ref<string | null>(null);
 const pyVoice = ref("Chinese (Mandarin)_News_Anchor");
 const pyPlayingUrl = ref("");
 
-const mediaOrigin = computed(() => {
-  const apiBase = normalizeBaseUrl(
-    import.meta.env.VITE_BASE_API || "http://43.142.76.105:8000/api/v1"
-  );
-  return apiBase.replace(/\/api\/v1\/?$/, "");
-});
+const mediaOrigin = computed(() => getMediaOrigin());
 
 function pinyinAudioUrl(clip: PinyinAudioClip): string {
   if (!clip.audio_path) return "";
@@ -109,13 +104,32 @@ function onTabChange(name: string | number) {
 
 const pySavingId = ref<string | null>(null);
 
+const publishingId = ref<string | null>(null);
+
 async function onPublish(row: CourseLesson) {
+  if (publishingId.value) return;
+  try {
+    await ElMessageBox.confirm(
+      `确认发布课节《${row.title_hans || row.slug}》？将同步字表并刷新前台 ISR。`,
+      "发布确认",
+      {
+        type: "warning",
+        confirmButtonText: "确认发布",
+        cancelButtonText: "取消"
+      }
+    );
+  } catch {
+    return;
+  }
+  publishingId.value = row.id;
   try {
     await publishCourseLesson(row.id);
     ElMessage.success("课节已发布并同步字表与前台 ISR");
     await loadLessons();
-  } catch {
-    // Handled by global http error interceptor
+  } catch (err: any) {
+    ElMessage.error(err?.message || "课节发布失败，请稍后重试");
+  } finally {
+    publishingId.value = null;
   }
 }
 
@@ -296,6 +310,8 @@ onMounted(async () => {
                 v-if="row.status !== 'published'"
                 link
                 type="success"
+                :loading="publishingId === row.id"
+                :disabled="publishingId !== null && publishingId !== row.id"
                 @click="onPublish(row)"
               >
                 发布
