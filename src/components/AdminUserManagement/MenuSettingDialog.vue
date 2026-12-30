@@ -108,10 +108,10 @@ watch(dialogVisible, (val, oldVal) => {
   }
 });
 
-// 配置tree组件的属性
+// 配置tree组件的属性（优先展示中文 title）
 const defaultProps = reactive({
   children: "children",
-  label: "name",
+  label: data => data.title || data.name,
   disabled: "is_disabled"
 });
 
@@ -215,10 +215,18 @@ const loadData = async () => {
       responseStatus: userMenusResponse?.success
     });
 
-    // 处理用户菜单数据，设置选中状态
-    checkedKeys.value = (userMenusResponse?.data?.menus || [])
-      .filter(menu => menu.is_active)
-      .map(menu => menu.menu_id);
+    // 处理用户菜单数据，仅将叶子菜单设为 checked，父级由 el-tree 自动渲染为全选/半选
+    const activeIdSet = new Set(
+      (userMenusResponse?.data?.menus || [])
+        .filter(menu => menu.is_active)
+        .map(menu => menu.menu_id)
+    );
+    const leafIds = getLeafIdsInTree(menuTree.value, activeIdSet);
+    checkedKeys.value = leafIds;
+    await nextTick();
+    if (menuTreeRef.value) {
+      menuTreeRef.value.setCheckedKeys(leafIds);
+    }
     logger.debug("MenuSettingDialog - 已选中菜单ID", {
       checkedCount: checkedKeys.value.length,
       checkedKeys: checkedKeys.value,
@@ -235,13 +243,35 @@ const loadData = async () => {
   }
 };
 
-// 过滤菜单节点
+// 过滤菜单节点（同时匹配中文标题和路由名称）
 const filterNode = (value, data) => {
   if (!value) return true;
-  return data.name.toLowerCase().includes(value.toLowerCase());
+  const kw = value.toLowerCase();
+  return (
+    (data.title || "").toLowerCase().includes(kw) ||
+    (data.name || "").toLowerCase().includes(kw) ||
+    (data.code || "").toLowerCase().includes(kw)
+  );
 };
 
 // 获取菜单总数量（包括子菜单）
+
+// 仅收集叶子节点 ID 用于 el-tree 回显，避免勾选父节点时误把未授权兄弟子节点一并全选
+const getLeafIdsInTree = (nodes, targetIdSet) => {
+  const leaves = [];
+  const walk = items => {
+    for (const item of items || []) {
+      const hasChildren = item.children && item.children.length > 0;
+      if (hasChildren) {
+        walk(item.children);
+      } else if (targetIdSet.has(item.id)) {
+        leaves.push(item.id);
+      }
+    }
+  };
+  walk(nodes);
+  return leaves;
+};
 const getTotalMenuCount = menus => {
   let count = 0;
   const countMenu = items => {
@@ -366,14 +396,11 @@ const handleClosePreview = () => {
 const handleSave = async () => {
   loading.value = true;
   try {
-    // 确保从Tree组件获取最新的选中状态
+    // 确保从 Tree 组件同时获取全选 + 半选祖先节点 ID（保证父目录完整入 user_menu）
     if (menuTreeRef.value) {
-      const treeCheckedKeys = menuTreeRef.value.getCheckedKeys();
-      logger.debug("获取树组件最新选中状态", {
-        treeCheckedKeysCount: treeCheckedKeys.length,
-        currentCheckedKeysCount: checkedKeys.value.length
-      });
-      checkedKeys.value = treeCheckedKeys;
+      const fullKeys = menuTreeRef.value.getCheckedKeys();
+      const halfKeys = menuTreeRef.value.getHalfCheckedKeys();
+      checkedKeys.value = Array.from(new Set([...fullKeys, ...halfKeys]));
     }
 
     logger.debug("保存用户菜单设置", {

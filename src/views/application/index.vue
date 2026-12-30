@@ -144,20 +144,29 @@
             >
               {{ t('application.actions.edit') }}
             </el-button>
-            <el-button
-              link
-              type="success"
-              @click="router.push(`/application/points-level?application_id=${row.id}`)"
+            <el-dropdown
+              trigger="click"
+              @command="(cmd: string) => router.push(`${cmd}?application_id=${row.id}`)"
             >
-              积分等级
-            </el-button>
-            <el-button
-              link
-              type="warning"
-              @click="router.push(`/application/points-account?application_id=${row.id}`)"
-            >
-              积分管理
-            </el-button>
+              <el-button link type="success">
+                成长与权益
+                <el-icon class="el-icon--right"><ArrowDown /></el-icon>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="/application/capabilities">能力字典</el-dropdown-item>
+                  <el-dropdown-item command="/application/points-level">等级与权益矩阵</el-dropdown-item>
+                  <el-dropdown-item command="/application/vip-tags">VIP 身份标签</el-dropdown-item>
+                  <el-dropdown-item command="/application/achievements" divided>成就规则</el-dropdown-item>
+                  <el-dropdown-item command="/application/achievement-progress">成就进度</el-dropdown-item>
+                  <el-dropdown-item command="/application/points-rules">积分行为规则</el-dropdown-item>
+                  <el-dropdown-item command="/application/points-account" divided>成员积分账户</el-dropdown-item>
+                  <el-dropdown-item command="/application/checkin-rule">签到规则</el-dropdown-item>
+                  <el-dropdown-item command="/application/checkin-record">签到记录</el-dropdown-item>
+                  <el-dropdown-item command="/application/quota-audit">配额审计</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
             <el-button
               link
               type="danger"
@@ -233,7 +242,8 @@ import {
   Plus,
   Edit,
   Delete,
-  View
+  View,
+  ArrowDown
 } from "@element-plus/icons-vue";
 import { IconifyIconOnline } from "@/components/ReIcon";
 import { StatusTag, ApplicationForm } from "@/components/Application";

@@ -1,48 +1,58 @@
 <script lang="ts" setup>
-import { ref, reactive, onMounted, watch } from "vue";
-import { useRoute, useRouter } from "vue-router";
+import { ref, reactive, watch } from "vue";
+import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox } from "element-plus";
-import { Plus, Edit, Delete, Refresh, Picture, UploadFilled } from "@element-plus/icons-vue";
+import { Plus, Edit, Delete, Refresh, Picture, MagicStick, Check } from "@element-plus/icons-vue";
 import {
   getApplicationPointsLevels,
   createApplicationPointsLevel,
   updateApplicationPointsLevel,
   deleteApplicationPointsLevel,
-  getPresetLevelIcons,
-  uploadLevelIcon
+  getAppFeatures,
+  getAppLevelEntitlements,
+  batchSaveAppLevelEntitlements
 } from "@/api/modules/points";
-import { getApplicationList } from "@/api/modules/application";
 import { getMediaUrl } from "@/utils/media";
-import type { ApplicationUserLevel } from "@/types/points";
-import type { Application } from "@/types/application";
+import AppContextBar from "@/components/Growth/AppContextBar.vue";
+import BadgeIconPicker from "@/components/Growth/BadgeIconPicker.vue";
+import EntitlementSimulatorDrawer from "@/components/Growth/EntitlementSimulatorDrawer.vue";
+import type {
+  ApplicationUserLevel,
+  AppFeatureDefinition,
+  AppLevelEntitlement,
+  QuotaPeriodType
+} from "@/types/points";
 
-const route = useRoute();
 const router = useRouter();
-
-// 应用列表与当前选中的应用
-const appLoading = ref(false);
-const applicationList = ref<Application[]>([]);
+const contextBarRef = ref<InstanceType<typeof AppContextBar> | null>(null);
 const currentAppId = ref<number | undefined>(undefined);
+const activeTab = ref<"levels" | "matrix">("levels");
+const simulatorVisible = ref(false);
 
 // 等级列表
 const loading = ref(false);
 const levelList = ref<ApplicationUserLevel[]>([]);
 
-// 预置透明图标
-interface PresetIcon {
-  filename: string;
-  name: string;
-  relative_path: string;
-  url: string;
+// 权益矩阵状态
+const matrixLoading = ref(false);
+const matrixSaving = ref(false);
+const featureList = ref<AppFeatureDefinition[]>([]);
+
+interface MatrixCell {
+  level: number;
+  feature: number;
+  is_enabled: boolean;
+  unlimited: boolean;
+  quota_limit: number | null;
+  quota_period: QuotaPeriodType | null;
 }
-const presetIcons = ref<PresetIcon[]>([]);
-const iconTab = ref<"preset" | "upload">("preset");
+const matrixMap = reactive<Record<string, MatrixCell>>({});
+const cellKey = (levelId: number, featureId: number) => `${levelId}:${featureId}`;
 
 // 对话框表单
 const dialogVisible = ref(false);
 const isEdit = ref(false);
 const submitLoading = ref(false);
-const uploadLoading = ref(false);
 
 const formData = reactive({
   id: 0,
@@ -52,56 +62,15 @@ const formData = reactive({
   level_order: 1,
   min_points: 0,
   max_points: null as number | null,
+  points_multiplier: 1,
+  allow_auto_downgrade: false,
   icon: "",
-  icon_url: "",
   level_color: "#CD7F32",
   level_description: "",
   is_default: false,
   is_active: true
 });
 
-// 获取所有应用
-const fetchApplications = async () => {
-  appLoading.value = true;
-  try {
-    const res: any = await getApplicationList({ page_size: 100 });
-    const list = res?.data?.results || res?.data || [];
-    applicationList.value = Array.isArray(list) ? list : [];
-    
-    // 如果 URL 参数有 application_id 则优先使用
-    const paramAppId = Number(route.query.application_id);
-    if (paramAppId && applicationList.value.some(a => a.id === paramAppId)) {
-      currentAppId.value = paramAppId;
-    } else if (applicationList.value.length > 0 && !currentAppId.value) {
-      currentAppId.value = applicationList.value[0].id;
-    }
-  } catch (err: any) {
-    ElMessage.error(err.message || "获取应用列表失败");
-  } finally {
-    appLoading.value = false;
-  }
-};
-
-// 获取预置图标
-const fetchPresetIcons = async () => {
-  try {
-    const res: any = await getPresetLevelIcons();
-    const raw = res?.data;
-    let list: PresetIcon[] = [];
-    if (Array.isArray(raw)) {
-      list = raw;
-    } else if (Array.isArray(raw?.data)) {
-      list = raw.data;
-    } else if (Array.isArray(res)) {
-      list = res;
-    }
-    presetIcons.value = list;
-  } catch (err) {
-    console.error("加载预置图标失败", err);
-  }
-};
-
-// 获取当前应用的等级列表
 const fetchLevels = async () => {
   if (!currentAppId.value) {
     levelList.value = [];
@@ -110,37 +79,140 @@ const fetchLevels = async () => {
   loading.value = true;
   try {
     const res: any = await getApplicationPointsLevels({
-      application: currentAppId.value
+      application: currentAppId.value,
+      page_size: 100
     });
     const data = res?.data?.results || res?.data || [];
     levelList.value = Array.isArray(data) ? data : [];
   } catch (err: any) {
-    ElMessage.error(err.message || "获取应用专属等级失败");
+    ElMessage.error(err?.message || "获取应用专属等级失败");
   } finally {
     loading.value = false;
   }
 };
 
-// 切换应用
-const handleAppChange = (val: number) => {
-  currentAppId.value = val;
-  router.replace({ query: { ...route.query, application_id: String(val) } });
-  fetchLevels();
+const fetchMatrix = async () => {
+  if (!currentAppId.value) {
+    featureList.value = [];
+    return;
+  }
+  matrixLoading.value = true;
+  try {
+    const [featRes, entRes]: any[] = await Promise.all([
+      getAppFeatures({ application: currentAppId.value, page_size: 200 }),
+      getAppLevelEntitlements({ application: currentAppId.value, page_size: 500 })
+    ]);
+    const feats: AppFeatureDefinition[] = featRes?.data?.results || featRes?.data || [];
+    const ents: AppLevelEntitlement[] = entRes?.data?.results || entRes?.data || [];
+    featureList.value = Array.isArray(feats) ? feats : [];
+
+    // 清空旧矩阵并按默认能力初始化所有单元格
+    Object.keys(matrixMap).forEach(k => delete matrixMap[k]);
+    const entLookup = new Map<string, AppLevelEntitlement>();
+    (Array.isArray(ents) ? ents : []).forEach(e => {
+      entLookup.set(cellKey(e.level, e.feature), e);
+    });
+
+    levelList.value.forEach(lvl => {
+      featureList.value.forEach(feat => {
+        if (!feat.id) return;
+        const k = cellKey(lvl.id, feat.id);
+        const existing = entLookup.get(k);
+        const limit = existing ? existing.quota_limit ?? null : feat.default_quota_limit ?? null;
+        matrixMap[k] = {
+          level: lvl.id,
+          feature: feat.id,
+          is_enabled: existing ? Boolean(existing.is_enabled) : Boolean(feat.default_enabled),
+          unlimited: limit === -1,
+          quota_limit: limit === -1 ? null : limit,
+          quota_period: existing
+            ? existing.quota_period || feat.default_quota_period || "none"
+            : feat.default_quota_period || "none"
+        };
+      });
+    });
+  } catch (err: any) {
+    ElMessage.error(err?.message || "加载权益矩阵失败");
+  } finally {
+    matrixLoading.value = false;
+  }
 };
 
-// 打开新建对话框
-const handleCreate = async () => {
+const getCell = (levelId: number, feature: AppFeatureDefinition): MatrixCell => {
+  const k = cellKey(levelId, feature.id!);
+  if (!matrixMap[k]) {
+    matrixMap[k] = {
+      level: levelId,
+      feature: feature.id!,
+      is_enabled: Boolean(feature.default_enabled),
+      unlimited: feature.default_quota_limit === -1,
+      quota_limit: feature.default_quota_limit === -1 ? null : feature.default_quota_limit ?? null,
+      quota_period: feature.default_quota_period || "none"
+    };
+  }
+  return matrixMap[k];
+};
+
+const handleSaveMatrix = async () => {
+  if (!currentAppId.value) return;
+  const items: Array<Record<string, any>> = [];
+  levelList.value.forEach(lvl => {
+    featureList.value.forEach(feat => {
+      if (!feat.id) return;
+      const cell = getCell(lvl.id, feat);
+      const supportsQuota = feat.feature_type === "quota" || feat.feature_type === "resource_unlock";
+      items.push({
+        level: lvl.id,
+        feature: feat.id,
+        is_enabled: cell.is_enabled,
+        quota_limit: supportsQuota ? (cell.unlimited ? -1 : cell.quota_limit) : null,
+        quota_period: supportsQuota ? (cell.quota_period || "none") : "none"
+      });
+    });
+  });
+
+  if (items.length === 0) {
+    ElMessage.warning("当前没有可保存的等级或能力配置");
+    return;
+  }
+  matrixSaving.value = true;
+  try {
+    await batchSaveAppLevelEntitlements({
+      application: currentAppId.value,
+      items
+    });
+    ElMessage.success(`权益矩阵已保存（共 ${items.length} 项）`);
+    await fetchMatrix();
+  } catch (err: any) {
+    ElMessage.error(err?.message || "保存权益矩阵失败");
+  } finally {
+    matrixSaving.value = false;
+  }
+};
+
+const handleAppChange = async (appId: number | undefined) => {
+  currentAppId.value = appId;
+  await fetchLevels();
+  if (activeTab.value === "matrix") {
+    await fetchMatrix();
+  }
+};
+
+watch(activeTab, tab => {
+  if (tab === "matrix" && currentAppId.value) {
+    fetchMatrix();
+  }
+});
+
+const handleCreate = () => {
   if (!currentAppId.value) {
     ElMessage.warning("请先选择所属应用");
     return;
   }
-  if (presetIcons.value.length === 0) {
-    await fetchPresetIcons();
-  }
   isEdit.value = false;
   const nextOrder = (levelList.value.length > 0 ? Math.max(...levelList.value.map(l => l.level_order)) : 0) + 1;
   const nextMinPoints = levelList.value.length > 0 ? (levelList.value[levelList.value.length - 1].max_points || 1000) : 0;
-  
+
   formData.id = 0;
   formData.application = currentAppId.value;
   formData.level_name = "";
@@ -148,18 +220,16 @@ const handleCreate = async () => {
   formData.level_order = nextOrder;
   formData.min_points = nextMinPoints;
   formData.max_points = nextMinPoints + 1000;
-  formData.icon = presetIcons.value.length > 0 ? presetIcons.value[0].relative_path : "";
-  formData.icon_url = presetIcons.value.length > 0 ? presetIcons.value[0].url : "";
+  formData.points_multiplier = 1;
+  formData.allow_auto_downgrade = false;
+  formData.icon = "";
   formData.level_color = "#FFD700";
   formData.level_description = "";
   formData.is_default = levelList.value.length === 0;
   formData.is_active = true;
-  
-  iconTab.value = "preset";
   dialogVisible.value = true;
 };
 
-// 打开编辑对话框
 const handleEdit = (row: ApplicationUserLevel) => {
   isEdit.value = true;
   formData.id = row.id;
@@ -169,49 +239,16 @@ const handleEdit = (row: ApplicationUserLevel) => {
   formData.level_order = row.level_order;
   formData.min_points = row.min_points;
   formData.max_points = row.max_points ?? null;
+  formData.points_multiplier = Number(row.points_multiplier ?? 1);
+  formData.allow_auto_downgrade = Boolean(row.allow_auto_downgrade);
   formData.icon = row.icon || "";
-  formData.icon_url = row.icon_url || "";
   formData.level_color = row.level_color || "#999999";
   formData.level_description = row.level_description || "";
   formData.is_default = row.is_default;
   formData.is_active = row.is_active;
-  
-  iconTab.value = "preset";
   dialogVisible.value = true;
 };
 
-// 选择预置图标
-const selectPresetIcon = (iconItem: PresetIcon) => {
-  formData.icon = iconItem.relative_path;
-  formData.icon_url = iconItem.url;
-};
-
-// 上传自定义图标
-const handleCustomUpload = async (options: any) => {
-  uploadLoading.value = true;
-  try {
-    const file = options.file;
-    const bodyFormData = new FormData();
-    bodyFormData.append("file", file);
-    const res: any = await uploadLevelIcon(bodyFormData);
-    const data = res?.data?.data || res?.data || res;
-    const path = data?.path || data?.filename;
-    const url = data?.url || (path ? getMediaUrl(path) : "");
-    if (path) {
-      formData.icon = path;
-      formData.icon_url = url;
-      ElMessage.success("图标上传成功");
-    } else {
-      ElMessage.error(data?.error || res?.error || "上传失败");
-    }
-  } catch (err: any) {
-    ElMessage.error(err.message || "上传图标失败");
-  } finally {
-    uploadLoading.value = false;
-  }
-};
-
-// 提交保存
 const handleSubmit = async () => {
   if (!formData.level_name.trim()) {
     ElMessage.warning("请输入等级名称");
@@ -232,13 +269,15 @@ const handleSubmit = async () => {
 
   submitLoading.value = true;
   try {
-    const payload = {
+    const payload: Partial<ApplicationUserLevel> = {
       application: formData.application!,
       level_name: formData.level_name.trim(),
       level_code: formData.level_code.trim(),
       level_order: formData.level_order,
       min_points: formData.min_points,
       max_points: formData.max_points,
+      points_multiplier: formData.points_multiplier,
+      allow_auto_downgrade: formData.allow_auto_downgrade,
       icon: formData.icon,
       level_color: formData.level_color,
       level_description: formData.level_description,
@@ -254,15 +293,17 @@ const handleSubmit = async () => {
       ElMessage.success("创建等级成功");
     }
     dialogVisible.value = false;
-    fetchLevels();
+    await fetchLevels();
+    if (activeTab.value === "matrix") {
+      await fetchMatrix();
+    }
   } catch (err: any) {
-    ElMessage.error(err.message || "保存等级失败");
+    ElMessage.error(err?.message || "保存等级失败");
   } finally {
     submitLoading.value = false;
   }
 };
 
-// 删除等级
 const handleDelete = (row: ApplicationUserLevel) => {
   ElMessageBox.confirm(
     `确定要删除应用等级 "${row.level_name}" 吗？若有用户已达到此等级可能会受到影响。`,
@@ -276,139 +317,269 @@ const handleDelete = (row: ApplicationUserLevel) => {
     try {
       await deleteApplicationPointsLevel(row.id);
       ElMessage.success("删除等级成功");
-      fetchLevels();
+      await fetchLevels();
+      if (activeTab.value === "matrix") {
+        await fetchMatrix();
+      }
     } catch (err: any) {
-      ElMessage.error(err.message || "删除等级失败");
+      ElMessage.error(err?.message || "删除等级失败");
     }
   });
 };
 
-onMounted(async () => {
-  await fetchPresetIcons();
-  await fetchApplications();
-  fetchLevels();
-});
+const goToCapabilities = () => {
+  router.push(
+    currentAppId.value
+      ? `/application/capabilities?application_id=${currentAppId.value}`
+      : "/application/capabilities"
+  );
+};
 </script>
 
 <template>
   <div class="p-4">
-    <!-- 顶部应用切换与控制栏 -->
-    <el-card shadow="never" class="mb-4">
-      <div class="flex flex-wrap justify-between items-center gap-4">
-        <div class="flex items-center gap-3">
-          <span class="font-bold text-gray-700 whitespace-nowrap">当前所属应用：</span>
-          <el-select
-            v-model="currentAppId"
-            placeholder="请选择应用"
-            filterable
-            class="w-64"
-            @change="handleAppChange"
-            :loading="appLoading"
-          >
-            <el-option
-              v-for="app in applicationList"
-              :key="app.id"
-              :label="`${app.name} (${app.code})`"
-              :value="app.id"
-            />
-          </el-select>
-          <span class="text-xs text-gray-400">
-            每一个应用均具备专属且完全独立的成长等级标准与特权
-          </span>
-        </div>
+    <AppContextBar
+      ref="contextBarRef"
+      v-model="currentAppId"
+      @change="handleAppChange"
+    >
+      <template #actions>
+        <el-button :icon="MagicStick" :disabled="!currentAppId" @click="simulatorVisible = true">
+          权益模拟器
+        </el-button>
+        <el-button
+          :icon="Refresh"
+          @click="activeTab === 'levels' ? fetchLevels() : fetchMatrix()"
+        >
+          刷新
+        </el-button>
+        <el-button
+          v-if="activeTab === 'levels'"
+          type="primary"
+          :icon="Plus"
+          @click="handleCreate"
+        >
+          新建应用等级
+        </el-button>
+        <el-button
+          v-else
+          type="primary"
+          :icon="Check"
+          :loading="matrixSaving"
+          :disabled="levelList.length === 0 || featureList.length === 0"
+          @click="handleSaveMatrix"
+        >
+          保存权益矩阵
+        </el-button>
+      </template>
+    </AppContextBar>
 
-        <div class="flex items-center gap-2">
-          <el-button :icon="Refresh" @click="fetchLevels">刷新列表</el-button>
-          <el-button type="primary" :icon="Plus" @click="handleCreate">
-            新建应用等级
-          </el-button>
-        </div>
-      </div>
-    </el-card>
-
-    <!-- 等级梯队表格 -->
     <el-card shadow="never">
-      <el-table :data="levelList" v-loading="loading" stripe border>
-        <el-table-column prop="level_order" label="权重排序" width="90" align="center" />
-        
-        <!-- 等级徽章图标 -->
-        <el-table-column label="专属徽章" width="100" align="center">
-          <template #default="{ row }">
-            <div class="flex items-center justify-center">
-              <el-image
-                v-if="row.icon_url || row.icon"
-                :src="getMediaUrl(row.icon_url || row.icon)"
-                fit="contain"
-                class="w-10 h-10 drop-shadow hover:scale-125 transition-transform duration-200"
-                :preview-src-list="[getMediaUrl(row.icon_url || row.icon)]"
-                preview-teleported
-              />
-              <el-icon v-else class="text-2xl text-gray-300">
-                <Picture />
-              </el-icon>
-            </div>
-          </template>
-        </el-table-column>
+      <el-tabs v-model="activeTab">
+        <el-tab-pane label="等级阶梯配置" name="levels">
+          <el-table :data="levelList" v-loading="loading" stripe border>
+            <el-table-column prop="level_order" label="权重排序" width="90" align="center" />
 
-        <el-table-column prop="level_name" label="等级称号" min-width="140">
-          <template #default="{ row }">
-            <div class="flex items-center gap-2">
-              <span
-                class="w-2.5 h-2.5 rounded-full inline-block"
-                :style="{ backgroundColor: row.level_color }"
-              ></span>
-              <span class="font-bold text-sm" :style="{ color: row.level_color }">
-                {{ row.level_name }}
-              </span>
-            </div>
-          </template>
-        </el-table-column>
+            <el-table-column label="专属徽章" width="96" align="center">
+              <template #default="{ row }">
+                <div class="flex items-center justify-center">
+                  <el-image
+                    v-if="row.icon_url || row.icon"
+                    :src="getMediaUrl(row.icon_url || row.icon)"
+                    fit="contain"
+                    class="w-10 h-10 drop-shadow"
+                    :preview-src-list="[getMediaUrl(row.icon_url || row.icon)]"
+                    preview-teleported
+                  />
+                  <el-icon v-else class="text-2xl text-gray-300">
+                    <Picture />
+                  </el-icon>
+                </div>
+              </template>
+            </el-table-column>
 
-        <el-table-column prop="level_code" label="等级代码" width="130" />
+            <el-table-column prop="level_name" label="等级称号" min-width="140">
+              <template #default="{ row }">
+                <div class="flex items-center gap-2">
+                  <span
+                    class="w-2.5 h-2.5 rounded-full inline-block"
+                    :style="{ backgroundColor: row.level_color }"
+                  />
+                  <span class="font-bold text-sm" :style="{ color: row.level_color }">
+                    {{ row.level_name }}
+                  </span>
+                </div>
+              </template>
+            </el-table-column>
 
-        <el-table-column label="积分阶梯区间" width="220" align="center">
-          <template #default="{ row }">
-            <div class="text-xs font-mono">
-              <span class="text-blue-600 font-bold">{{ row.min_points?.toLocaleString() }}</span>
-              <span class="mx-1 text-gray-400">至</span>
-              <span v-if="row.max_points" class="text-blue-600 font-bold">
-                {{ row.max_points?.toLocaleString() }}
-              </span>
-              <span v-else class="text-emerald-600 font-bold">无上限</span>
-              <span class="ml-1 text-gray-400">分</span>
-            </div>
-          </template>
-        </el-table-column>
+            <el-table-column prop="level_code" label="等级代码" width="120" />
 
-        <el-table-column prop="level_description" label="特权/描述" min-width="180" show-overflow-tooltip />
+            <el-table-column label="积分阶梯区间" width="210" align="center">
+              <template #default="{ row }">
+                <div class="text-xs font-mono">
+                  <span class="text-blue-600 font-bold">{{ row.min_points?.toLocaleString() }}</span>
+                  <span class="mx-1 text-gray-400">至</span>
+                  <span v-if="row.max_points" class="text-blue-600 font-bold">
+                    {{ row.max_points?.toLocaleString() }}
+                  </span>
+                  <span v-else class="text-emerald-600 font-bold">无上限</span>
+                  <span class="ml-1 text-gray-400">分</span>
+                </div>
+              </template>
+            </el-table-column>
 
-        <el-table-column prop="is_default" label="新用户初始" width="100" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.is_default ? 'success' : 'info'" size="small">
-              {{ row.is_default ? '默认等级' : '升级达成' }}
-            </el-tag>
-          </template>
-        </el-table-column>
+            <el-table-column label="积分倍率" width="95" align="center">
+              <template #default="{ row }">
+                <span class="font-mono text-amber-600 font-semibold">
+                  {{ Number(row.points_multiplier ?? 1).toFixed(2) }}x
+                </span>
+              </template>
+            </el-table-column>
 
-        <el-table-column prop="is_active" label="状态" width="90" align="center">
-          <template #default="{ row }">
-            <el-tag :type="row.is_active ? 'primary' : 'danger'" size="small">
-              {{ row.is_active ? '启用' : '禁用' }}
-            </el-tag>
-          </template>
-        </el-table-column>
+            <el-table-column label="自动降级" width="90" align="center">
+              <template #default="{ row }">
+                <el-tag :type="row.allow_auto_downgrade ? 'warning' : 'info'" size="small">
+                  {{ row.allow_auto_downgrade ? "允许" : "保级" }}
+                </el-tag>
+              </template>
+            </el-table-column>
 
-        <el-table-column label="操作" width="160" align="center" fixed="right">
-          <template #default="{ row }">
-            <el-button type="primary" link :icon="Edit" @click="handleEdit(row)">
-              编辑
+            <el-table-column prop="level_description" label="特权/描述" min-width="170" show-overflow-tooltip />
+
+            <el-table-column prop="is_default" label="新用户初始" width="100" align="center">
+              <template #default="{ row }">
+                <el-tag :type="row.is_default ? 'success' : 'info'" size="small">
+                  {{ row.is_default ? "默认等级" : "升级达成" }}
+                </el-tag>
+              </template>
+            </el-table-column>
+
+            <el-table-column prop="is_active" label="状态" width="80" align="center">
+              <template #default="{ row }">
+                <el-tag :type="row.is_active ? 'primary' : 'danger'" size="small">
+                  {{ row.is_active ? "启用" : "禁用" }}
+                </el-tag>
+              </template>
+            </el-table-column>
+
+            <el-table-column label="操作" width="150" align="center" fixed="right">
+              <template #default="{ row }">
+                <el-button type="primary" link :icon="Edit" @click="handleEdit(row)">
+                  编辑
+                </el-button>
+                <el-button type="danger" link :icon="Delete" @click="handleDelete(row)">
+                  删除
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+
+        <el-tab-pane label="等级 × 权益配额矩阵" name="matrix">
+          <el-alert
+            type="info"
+            :closable="false"
+            class="mb-3"
+            title="每格代表「某等级对该应用能力的默认开关与配额」。配额填 -1 或勾选「不限」表示无限次；保存后将递增 config_version 即时生效。"
+          />
+
+          <el-empty
+            v-if="!matrixLoading && (featureList.length === 0 || levelList.length === 0)"
+            :description="
+              levelList.length === 0
+                ? '请先在「等级阶梯配置」中创建至少一个等级'
+                : '当前应用尚未定义能力字典，请先配置能力项或应用行业蓝图'
+            "
+          >
+            <el-button type="primary" @click="levelList.length === 0 ? (activeTab = 'levels') : goToCapabilities()">
+              {{ levelList.length === 0 ? "前往创建等级" : "前往配置能力字典" }}
             </el-button>
-            <el-button type="danger" link :icon="Delete" @click="handleDelete(row)">
-              删除
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+          </el-empty>
+
+          <el-table
+            v-else
+            :data="featureList"
+            v-loading="matrixLoading"
+            border
+            stripe
+            size="small"
+          >
+            <el-table-column label="应用能力 / 配额项" width="220" fixed="left">
+              <template #default="{ row }">
+                <div class="font-semibold text-gray-800">{{ row.feature_name }}</div>
+                <div class="flex items-center gap-1 mt-0.5">
+                  <span class="text-[11px] text-gray-400 font-mono">{{ row.feature_code }}</span>
+                  <el-tag size="small" effect="plain">{{ row.feature_type }}</el-tag>
+                </div>
+              </template>
+            </el-table-column>
+
+            <el-table-column
+              v-for="lvl in levelList"
+              :key="lvl.id"
+              min-width="210"
+              align="center"
+            >
+              <template #header>
+                <div class="flex items-center justify-center gap-1.5">
+                  <span
+                    class="w-2 h-2 rounded-full inline-block"
+                    :style="{ backgroundColor: lvl.level_color }"
+                  />
+                  <span>Lv.{{ lvl.level_order }} {{ lvl.level_name }}</span>
+                </div>
+              </template>
+              <template #default="{ row }">
+                <div class="flex flex-col gap-1.5 items-center py-1">
+                  <el-switch
+                    v-model="getCell(lvl.id, row).is_enabled"
+                    inline-prompt
+                    active-text="开"
+                    inactive-text="关"
+                  />
+                  <template v-if="row.feature_type === 'quota' || row.feature_type === 'resource_unlock'">
+                    <div class="flex items-center gap-1.5">
+                      <el-checkbox
+                        v-model="getCell(lvl.id, row).unlimited"
+                        size="small"
+                        :disabled="!getCell(lvl.id, row).is_enabled"
+                      >
+                        不限(-1)
+                      </el-checkbox>
+                    </div>
+                    <div
+                      v-if="!getCell(lvl.id, row).unlimited"
+                      class="flex items-center gap-1 w-full px-1"
+                    >
+                      <el-input-number
+                        v-model="getCell(lvl.id, row).quota_limit"
+                        :min="0"
+                        :controls="false"
+                        size="small"
+                        placeholder="次数"
+                        class="w-20"
+                        :disabled="!getCell(lvl.id, row).is_enabled"
+                      />
+                      <el-select
+                        v-model="getCell(lvl.id, row).quota_period"
+                        size="small"
+                        class="w-24"
+                        :disabled="!getCell(lvl.id, row).is_enabled"
+                      >
+                        <el-option label="无周期" value="none" />
+                        <el-option label="每日" value="daily" />
+                        <el-option label="每周" value="weekly" />
+                        <el-option label="每月" value="monthly" />
+                        <el-option label="终身" value="lifetime" />
+                      </el-select>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </el-table-column>
+          </el-table>
+        </el-tab-pane>
+      </el-tabs>
     </el-card>
 
     <!-- 新建/编辑等级对话框 -->
@@ -419,17 +590,6 @@ onMounted(async () => {
       :close-on-click-modal="false"
     >
       <el-form label-width="120px" class="pr-4">
-        <el-form-item label="所属应用" required>
-          <el-select v-model="formData.application" disabled class="w-full">
-            <el-option
-              v-for="app in applicationList"
-              :key="app.id"
-              :label="`${app.name} (${app.code})`"
-              :value="app.id"
-            />
-          </el-select>
-        </el-form-item>
-
         <el-row :gutter="16">
           <el-col :span="12">
             <el-form-item label="等级名称" required>
@@ -438,7 +598,7 @@ onMounted(async () => {
           </el-col>
           <el-col :span="12">
             <el-form-item label="等级代码" required>
-              <el-input v-model="formData.level_code" placeholder="如: GOLD, VIP2" />
+              <el-input v-model="formData.level_code" placeholder="如: GOLD, LV2" />
             </el-form-item>
           </el-col>
         </el-row>
@@ -478,72 +638,29 @@ onMounted(async () => {
           </el-col>
         </el-row>
 
-        <!-- 等级徽章图标选择区 -->
+        <el-row :gutter="16">
+          <el-col :span="12">
+            <el-form-item label="积分获取倍率">
+              <el-input-number
+                v-model="formData.points_multiplier"
+                :min="0.1"
+                :max="20"
+                :step="0.1"
+                :precision="2"
+                class="w-full"
+              />
+            </el-form-item>
+          </el-col>
+          <el-col :span="12">
+            <el-form-item label="允许自动降级">
+              <el-switch v-model="formData.allow_auto_downgrade" />
+              <span class="ml-2 text-xs text-gray-400">关闭则默认保级</span>
+            </el-form-item>
+          </el-col>
+        </el-row>
+
         <el-form-item label="等级徽章图标">
-          <div class="w-full border rounded-lg p-3 bg-gray-50/50">
-            <!-- 当前选中展示 -->
-            <div class="flex items-center gap-4 mb-3 pb-3 border-b">
-              <span class="text-xs text-gray-500">当前选用图标：</span>
-              <div class="w-12 h-12 rounded-lg border bg-white flex items-center justify-center overflow-hidden p-1">
-                <img
-                  v-if="formData.icon_url || formData.icon"
-                  :src="getMediaUrl(formData.icon_url || formData.icon)"
-                  class="w-full h-full object-contain"
-                />
-                <el-icon v-else class="text-gray-300 text-xl"><Picture /></el-icon>
-              </div>
-              <span v-if="formData.icon" class="text-xs text-gray-400 break-all truncate max-w-xs">
-                {{ formData.icon }}
-              </span>
-              <span v-else class="text-xs text-amber-500">（尚未设置图标）</span>
-            </div>
-
-            <!-- 图标来源 Tabs -->
-            <el-radio-group v-model="iconTab" size="small" class="mb-3">
-              <el-radio-button value="preset">精选透明勋章 (AI生成)</el-radio-button>
-              <el-radio-button value="upload">本地上传自定义</el-radio-button>
-            </el-radio-group>
-
-            <!-- 预置图标网格 -->
-            <div v-if="iconTab === 'preset'" class="grid grid-cols-3 sm:grid-cols-6 gap-2">
-              <div
-                v-for="item in presetIcons"
-                :key="item.filename"
-                class="border rounded-md p-2 bg-white flex flex-col items-center justify-center cursor-pointer transition-all duration-150 hover:shadow"
-                :class="{
-                  'border-blue-500 ring-2 ring-blue-100 bg-blue-50/30': formData.icon === item.relative_path
-                }"
-                @click="selectPresetIcon(item)"
-              >
-                <img :src="getMediaUrl(item.url || item.relative_path)" class="w-12 h-12 object-contain mb-1" />
-                <span class="text-xs text-gray-700 truncate w-full text-center">
-                  {{ item.name }}
-                </span>
-              </div>
-            </div>
-
-            <!-- 本地上传 -->
-            <div v-else class="py-2">
-              <el-upload
-                drag
-                action=""
-                :http-request="handleCustomUpload"
-                :show-file-list="false"
-                accept=".png,.jpg,.jpeg,.svg,.webp"
-                :disabled="uploadLoading"
-              >
-                <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
-                <div class="el-upload__text text-xs">
-                  将徽章图片拖到此处，或<em>点击上传</em>
-                </div>
-                <template #tip>
-                  <div class="el-upload__tip text-xs text-gray-400">
-                    推荐上传透明背景 PNG 图标，尺寸建议 256x256 或 512x512
-                  </div>
-                </template>
-              </el-upload>
-            </div>
-          </div>
+          <BadgeIconPicker v-model="formData.icon" />
         </el-form-item>
 
         <el-form-item label="等级特权描述">
@@ -559,7 +676,7 @@ onMounted(async () => {
           <el-col :span="12">
             <el-form-item label="初始默认等级">
               <el-switch v-model="formData.is_default" />
-              <span class="ml-2 text-xs text-gray-400">新加入应用的成员自动匹配此等级</span>
+              <span class="ml-2 text-xs text-gray-400">新成员默认匹配</span>
             </el-form-item>
           </el-col>
           <el-col :span="12">
@@ -577,5 +694,10 @@ onMounted(async () => {
         </el-button>
       </template>
     </el-dialog>
+
+    <EntitlementSimulatorDrawer
+      v-model:visible="simulatorVisible"
+      :application-id="currentAppId"
+    />
   </div>
 </template>

@@ -13,7 +13,18 @@ import type {
   CheckinConfig,
   CheckinLadderItem,
   UserCheckinStreak,
-  UserCheckinRecord
+  UserCheckinRecord,
+  AppGrowthConfig,
+  GrowthBlueprintSummary,
+  AppFeatureDefinition,
+  AppLevelEntitlement,
+  AppMemberVipAssignment,
+  AppAchievementDefinition,
+  MemberAppAchievement,
+  AppPointsRule,
+  MemberAppEntitlementGrant,
+  MemberAppQuotaUsage,
+  EffectiveEntitlementSnapshot
 } from "@/types/points";
 import logger from "@/utils/logger";
 
@@ -410,6 +421,267 @@ export function getUserCheckinStatus(application_id?: number) {
     "get",
     "/points/checkin/status/",
     { params: application_id ? { application_id, _t: Date.now() } : { _t: Date.now() } }
+  );
+}
+
+// ==========================================
+// 多应用成长 / 权益 / 成就 / 规则 / 配额 / 应用级VIP API
+// ==========================================
+
+export function getAppGrowthConfigByApp(application_id: number) {
+  return http.request<ApiResponse<AppGrowthConfig>>(
+    "get",
+    "/points/growth-configs/by-app/",
+    { params: { application_id, _t: Date.now() } }
+  );
+}
+
+export function updateAppGrowthConfig(id: number, data: Partial<AppGrowthConfig>) {
+  return http.request<ApiResponse<AppGrowthConfig>>(
+    "patch",
+    `/points/growth-configs/${id}/`,
+    { data }
+  );
+}
+
+export function getGrowthBlueprints() {
+  return http.request<ApiResponse<GrowthBlueprintSummary[]>>(
+    "get",
+    "/points/growth-configs/blueprints/"
+  );
+}
+
+export function applyGrowthBlueprint(data: { application: number; blueprint_code: string; enable_growth?: boolean }) {
+  return http.request<ApiResponse<any>>(
+    "post",
+    "/points/growth-configs/apply-blueprint/",
+    { data }
+  );
+}
+
+export function cloneGrowthConfig(data: { source_application_id: number; target_application_id: number }) {
+  return http.request<ApiResponse<any>>(
+    "post",
+    "/points/growth-configs/clone-from/",
+    { data }
+  );
+}
+
+export function exportGrowthConfig(application_id: number) {
+  return http.request<ApiResponse<Record<string, any>>>(
+    "get",
+    "/points/growth-configs/export/",
+    { params: { application_id } }
+  );
+}
+
+export function importGrowthConfig(data: { application: number; config: Record<string, any> }) {
+  return http.request<ApiResponse<any>>(
+    "post",
+    "/points/growth-configs/import-config/",
+    { data }
+  );
+}
+
+export function simulateEntitlements(data: {
+  application: number;
+  level_id?: number | null;
+  vip_tag_ids?: number[];
+  grant_overrides?: Array<Record<string, any>>;
+}) {
+  return http.request<ApiResponse<EffectiveEntitlementSnapshot>>(
+    "post",
+    "/points/growth-configs/simulate/",
+    { data }
+  );
+}
+
+// 应用能力字典
+export function getAppFeatures(params: Record<string, any> = {}) {
+  return http.request<DRFPaginationResponse<AppFeatureDefinition>>(
+    "get",
+    "/points/app-features/",
+    { params: { ...params, _t: Date.now() } }
+  );
+}
+
+export function createAppFeature(data: Partial<AppFeatureDefinition>) {
+  return http.request<ApiResponse<AppFeatureDefinition>>("post", "/points/app-features/", { data });
+}
+
+export function updateAppFeature(id: number, data: Partial<AppFeatureDefinition>) {
+  return http.request<ApiResponse<AppFeatureDefinition>>("patch", `/points/app-features/${id}/`, { data });
+}
+
+export function deleteAppFeature(id: number) {
+  return http.request<ApiResponse<any>>("delete", `/points/app-features/${id}/`);
+}
+
+// 等级权益矩阵
+export function getAppLevelEntitlements(params: Record<string, any> = {}) {
+  return http.request<DRFPaginationResponse<AppLevelEntitlement>>(
+    "get",
+    "/points/app-level-entitlements/",
+    { params: { ...params, _t: Date.now() } }
+  );
+}
+
+export function batchSaveAppLevelEntitlements(data: {
+  application: number;
+  items: Array<Record<string, any>>;
+}) {
+  return http.request<ApiResponse<any>>("post", "/points/app-level-entitlements/batch-save/", { data });
+}
+
+// 应用级 VIP 标签定义
+export function getAppVipTags(params: Record<string, any> = {}) {
+  return http.request<DRFPaginationResponse<UserTypeTag>>(
+    "get",
+    "/points/app-vip-tags/",
+    { params: { ...params, _t: Date.now() } }
+  );
+}
+
+export function getGlobalVipTagTemplates() {
+  return http.request<ApiResponse<UserTypeTag[]>>("get", "/points/app-vip-tags/global-templates/");
+}
+
+export function cloneVipTagTemplate(data: {
+  application: number;
+  template_tag_id: number;
+  tag_code?: string;
+  tag_name?: string;
+}) {
+  return http.request<ApiResponse<UserTypeTag>>("post", "/points/app-vip-tags/clone-from-template/", { data });
+}
+
+export function createAppVipTag(data: Partial<UserTypeTag>) {
+  return http.request<ApiResponse<UserTypeTag>>("post", "/points/app-vip-tags/", { data });
+}
+
+export function updateAppVipTag(id: number, data: Partial<UserTypeTag>) {
+  return http.request<ApiResponse<UserTypeTag>>("patch", `/points/app-vip-tags/${id}/`, { data });
+}
+
+export function deleteAppVipTag(id: number) {
+  return http.request<ApiResponse<any>>("delete", `/points/app-vip-tags/${id}/`);
+}
+
+// 应用级成员 VIP 授标
+export function getAppMemberVipTags(params: Record<string, any> = {}) {
+  return http.request<DRFPaginationResponse<AppMemberVipAssignment>>(
+    "get",
+    "/points/app-member-vip-tags/",
+    { params: { ...params, _t: Date.now() } }
+  );
+}
+
+export function grantAppMemberVipTag(data: {
+  application: number;
+  member: number;
+  tag: number;
+  duration_days?: number | null;
+  grant_method?: string;
+  reason?: string;
+}) {
+  return http.request<ApiResponse<AppMemberVipAssignment>>("post", "/points/app-member-vip-tags/grant/", { data });
+}
+
+export function renewAppMemberVipTag(id: number, data: { duration_days: number; reason?: string }) {
+  return http.request<ApiResponse<AppMemberVipAssignment>>("post", `/points/app-member-vip-tags/${id}/renew/`, { data });
+}
+
+export function revokeAppMemberVipTag(id: number, data: { reason?: string } = {}) {
+  return http.request<ApiResponse<AppMemberVipAssignment>>("post", `/points/app-member-vip-tags/${id}/revoke/`, { data });
+}
+
+// 成就规则与成员成就进度
+export function getAppAchievements(params: Record<string, any> = {}) {
+  return http.request<DRFPaginationResponse<AppAchievementDefinition>>(
+    "get",
+    "/points/app-achievements/",
+    { params: { ...params, _t: Date.now() } }
+  );
+}
+
+export function createAppAchievement(data: Partial<AppAchievementDefinition>) {
+  return http.request<ApiResponse<AppAchievementDefinition>>("post", "/points/app-achievements/", { data });
+}
+
+export function updateAppAchievement(id: number, data: Partial<AppAchievementDefinition>) {
+  return http.request<ApiResponse<AppAchievementDefinition>>("patch", `/points/app-achievements/${id}/`, { data });
+}
+
+export function deleteAppAchievement(id: number) {
+  return http.request<ApiResponse<any>>("delete", `/points/app-achievements/${id}/`);
+}
+
+export function getAppMemberAchievements(params: Record<string, any> = {}) {
+  return http.request<DRFPaginationResponse<MemberAppAchievement>>(
+    "get",
+    "/points/app-member-achievements/",
+    { params: { ...params, _t: Date.now() } }
+  );
+}
+
+export function manualAwardAppAchievement(data: {
+  application: number;
+  member: number;
+  achievement: number;
+  reason?: string;
+}) {
+  return http.request<ApiResponse<any>>("post", "/points/app-member-achievements/manual-award/", { data });
+}
+
+// 行为积分规则
+export function getAppPointsRules(params: Record<string, any> = {}) {
+  return http.request<DRFPaginationResponse<AppPointsRule>>(
+    "get",
+    "/points/app-points-rules/",
+    { params: { ...params, _t: Date.now() } }
+  );
+}
+
+export function createAppPointsRule(data: Partial<AppPointsRule>) {
+  return http.request<ApiResponse<AppPointsRule>>("post", "/points/app-points-rules/", { data });
+}
+
+export function updateAppPointsRule(id: number, data: Partial<AppPointsRule>) {
+  return http.request<ApiResponse<AppPointsRule>>("patch", `/points/app-points-rules/${id}/`, { data });
+}
+
+export function deleteAppPointsRule(id: number) {
+  return http.request<ApiResponse<any>>("delete", `/points/app-points-rules/${id}/`);
+}
+
+// 临时权益授予与撤销
+export function createAppEntitlementGrant(data: Partial<MemberAppEntitlementGrant>) {
+  return http.request<ApiResponse<MemberAppEntitlementGrant>>("post", "/points/app-entitlement-grants/", { data });
+}
+
+export function revokeAppEntitlementGrant(id: number, data: { reason?: string } = {}) {
+  return http.request<ApiResponse<MemberAppEntitlementGrant>>("post", `/points/app-entitlement-grants/${id}/revoke/`, { data });
+}
+
+// 配额审计与重置
+export function getAppQuotaUsages(params: Record<string, any> = {}) {
+  return http.request<DRFPaginationResponse<MemberAppQuotaUsage>>(
+    "get",
+    "/points/app-quota-usages/",
+    { params: { ...params, _t: Date.now() } }
+  );
+}
+
+export function resetAppQuotaUsage(id: number) {
+  return http.request<ApiResponse<MemberAppQuotaUsage>>("post", `/points/app-quota-usages/${id}/reset/`);
+}
+
+// 查看成员实时解析有效权益
+export function getAccountEffectiveEntitlements(accountId: number) {
+  return http.request<ApiResponse<EffectiveEntitlementSnapshot>>(
+    "get",
+    `/points/app-accounts/${accountId}/effective-entitlements/`,
+    { params: { _t: Date.now() } }
   );
 }
 

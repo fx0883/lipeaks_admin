@@ -642,3 +642,115 @@ export const regeneratePinyinClipTts = (id: string, voice_id?: string) =>
       timeout: 60000
     }
   );
+
+// Student Progress (Read-Only Admin Console)
+export interface StudentProgressRow {
+  member_id: number;
+  username: string;
+  nick_name: string;
+  email: string;
+  date_joined: string | null;
+  completed_count: number;
+  in_progress_count: number;
+  not_started_count: number;
+  total_lessons: number;
+  completion_pct: number;
+  avg_quiz_score: number | null;
+  last_studied_at: string | null;
+  read_works_count: number;
+  practiced_chars_count: number;
+}
+
+export interface StudentProgressSummary {
+  total_students: number;
+  active_students: number;
+  students_with_completions: number;
+  total_published_lessons: number;
+  total_lesson_completions: number;
+}
+
+export interface StudentProgressListPage extends MoyunPage<StudentProgressRow> {
+  data: MoyunPage<StudentProgressRow>["data"] & {
+    summary?: StudentProgressSummary;
+  };
+}
+
+export interface StudentLevelProgressItem {
+  level_id: string;
+  level_slug: string;
+  hsk_band: number;
+  title_en: string;
+  title_zh: string;
+  total_lessons: number;
+  completed_count: number;
+  in_progress_count: number;
+  completion_pct: number;
+}
+
+export interface StudentLessonProgressItem {
+  lesson_id: string;
+  level_slug: string;
+  level_title_en: string;
+  hsk_band: number;
+  unit_number: number;
+  lesson_order: number;
+  lesson_slug: string;
+  title_hans: string;
+  title_en: string;
+  status: "completed" | "in_progress" | "not_started";
+  completed_at: string | null;
+  completion_source: "" | "quiz" | "manual";
+  current_step: number;
+  completed_steps: number[];
+  best_quiz_score: number | null;
+  attempts: number;
+  last_studied_at: string | null;
+}
+
+export interface StudentProgressDetail {
+  member: {
+    member_id: number;
+    username: string;
+    nick_name: string;
+    email: string;
+    date_joined: string | null;
+  };
+  summary: {
+    total_lessons: number;
+    completed_count: number;
+    in_progress_count: number;
+    not_started_count: number;
+    completion_pct: number;
+    avg_quiz_score: number | null;
+    last_studied_at: string | null;
+  };
+  levels: StudentLevelProgressItem[];
+  lessons: StudentLessonProgressItem[];
+  study_activity: {
+    read_works_count: number;
+    completed_quizzes_count: number;
+    practiced_chars_count: number;
+  };
+}
+
+export const listStudentProgress = (params?: {
+  page?: number;
+  page_size?: number;
+  q?: string;
+  level_slug?: string;
+  status?: string;
+  ordering?: string;
+}) =>
+  http.request<StudentProgressListPage>("get", "/moyun/admin/student-progress/", {
+    params
+  });
+
+export const getStudentProgressDetail = (
+  memberId: number,
+  params?: { level_slug?: string; status?: string }
+) =>
+  http.request<MoyunItemRes<StudentProgressDetail>>(
+    "get",
+    `/moyun/admin/student-progress/${memberId}/`,
+    { params }
+  );

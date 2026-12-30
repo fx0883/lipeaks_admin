@@ -1,15 +1,24 @@
 <script lang="ts" setup>
-import { ref, reactive, onMounted } from "vue";
+import { computed, ref, reactive, onMounted } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { ElMessage } from "element-plus";
-import { Search, Refresh, Money, Document, Picture } from "@element-plus/icons-vue";
+import { ElMessage, ElMessageBox } from "element-plus";
+import { Search, Refresh, Money, Document, Key, Plus } from "@element-plus/icons-vue";
 import {
   getApplicationPointsAccounts,
   adjustAppUserPoints,
-  getAppUserPointsRecords
+  getAppUserPointsRecords,
+  getAccountEffectiveEntitlements,
+  getAppFeatures,
+  createAppEntitlementGrant,
+  revokeAppEntitlementGrant
 } from "@/api/modules/points";
 import { getApplicationList } from "@/api/modules/application";
-import type { AppUserPointsAccount, TenantUserPoints } from "@/types/points";
+import type {
+  AppUserPointsAccount,
+  TenantUserPoints,
+  EffectiveEntitlementSnapshot,
+  AppFeatureDefinition
+} from "@/types/points";
 import type { Application } from "@/types/application";
 import { formatDate } from "@/utils/dateUtil";
 import { getMediaUrl } from "@/utils/media";
@@ -50,6 +59,28 @@ const recordsTotal = ref(0);
 const recordsPagination = reactive({
   page: 1,
   pageSize: 10
+});
+
+// 有效权益快照抽屉
+const entitlementDrawerVisible = ref(false);
+const entitlementLoading = ref(false);
+const effectiveSnapshot = ref<EffectiveEntitlementSnapshot | null>(null);
+const appFeatures = ref<AppFeatureDefinition[]>([]);
+const entitlementFeatureRows = computed(() => {
+  if (!effectiveSnapshot.value?.features) return [];
+  return Object.values(effectiveSnapshot.value.features);
+});
+
+// 临时特权授予弹窗
+const grantDialogVisible = ref(false);
+const grantSubmitLoading = ref(false);
+const grantForm = reactive({
+  feature: undefined as number | undefined,
+  grant_mode: "enable" as "enable" | "disable" | "quota_override" | "quota_bonus" | "params_override",
+  quota_value: null as number | null,
+  quota_period: "daily",
+  expires_at: "" as string,
+  reason: ""
 });
 
 // 加载应用列表
@@ -198,6 +229,90 @@ const fetchAccountRecords = async () => {
   }
 };
 
+// 打开有效权益快照抽屉
+const openEntitlementDrawer = async (row: AppUserPointsAccount) => {
+  currentAccount.value = row;
+  effectiveSnapshot.value = null;
+  entitlementDrawerVisible.value = true;
+  await fetchEffectiveEntitlements();
+};
+
+const fetchEffectiveEntitlements = async () => {
+  if (!currentAccount.value) return;
+  entitlementLoading.value = true;
+  try {
+    const [snapRes, featRes]: any[] = await Promise.all([
+      getAccountEffectiveEntitlements(currentAccount.value.id),
+      getAppFeatures({ application: currentAccount.value.application, page_size: 200 })
+    ]);
+    effectiveSnapshot.value = snapRes?.data || null;
+    appFeatures.value = featRes?.data?.results || featRes?.data || [];
+  } catch (err: any) {
+    ElMessage.error(err?.message || "获取成员有效权益失败");
+  } finally {
+    entitlementLoading.value = false;
+  }
+};
+
+const openGrantDialog = () => {
+  grantForm.feature = appFeatures.value[0]?.id;
+  grantForm.grant_mode = "enable";
+  grantForm.quota_value = null;
+  grantForm.quota_period = "daily";
+  grantForm.expires_at = "";
+  grantForm.reason = "运营临时特权授权";
+  grantDialogVisible.value = true;
+};
+
+const handleGrantSubmit = async () => {
+  if (!currentAccount.value || !grantForm.feature) {
+    ElMessage.warning("请选择要授予的能力");
+    return;
+  }
+  grantSubmitLoading.value = true;
+  try {
+    await createAppEntitlementGrant({
+      application: currentAccount.value.application,
+      member: currentAccount.value.member,
+      feature: grantForm.feature,
+      source_type: "admin_manual",
+      grant_mode: grantForm.grant_mode,
+      quota_value:
+        grantForm.grant_mode === "quota_override" || grantForm.grant_mode === "quota_bonus"
+          ? grantForm.quota_value
+          : null,
+      quota_period:
+        grantForm.grant_mode === "quota_override" ? grantForm.quota_period : null,
+      expires_at: grantForm.expires_at || null,
+      reason: grantForm.reason.trim() || "管理员临时授予"
+    });
+    ElMessage.success("临时特权授予成功");
+    grantDialogVisible.value = false;
+    await fetchEffectiveEntitlements();
+  } catch (err: any) {
+    ElMessage.error(err?.message || "授予临时特权失败");
+  } finally {
+    grantSubmitLoading.value = false;
+  }
+};
+
+const handleRevokeGrant = async (grantId: number) => {
+  try {
+    await ElMessageBox.confirm("确定撤销该条临时特权授予吗？撤销后即时失效。", "撤销确认", {
+      confirmButtonText: "确认撤销",
+      cancelButtonText: "取消",
+      type: "warning"
+    });
+    await revokeAppEntitlementGrant(grantId, { reason: "管理员在积分账户页撤销" });
+    ElMessage.success("已撤销该临时特权");
+    await fetchEffectiveEntitlements();
+  } catch (err: any) {
+    if (err !== "cancel") {
+      ElMessage.error(err?.message || "撤销失败");
+    }
+  }
+};
+
 onMounted(async () => {
   await fetchApplications();
   fetchAccounts();
@@ -320,10 +435,13 @@ onMounted(async () => {
           </template>
         </el-table-column>
 
-        <el-table-column label="管理操作" width="180" align="center" fixed="right">
+        <el-table-column label="管理操作" width="260" align="center" fixed="right">
           <template #default="{ row }">
             <el-button type="primary" link :icon="Money" @click="openAdjustDialog(row)">
               调账
+            </el-button>
+            <el-button type="success" link :icon="Key" @click="openEntitlementDrawer(row)">
+              查看有效权益
             </el-button>
             <el-button type="info" link :icon="Document" @click="openRecordsDrawer(row)">
               明细流水
@@ -460,5 +578,199 @@ onMounted(async () => {
         />
       </div>
     </el-drawer>
+
+    <!-- 有效权益快照抽屉 -->
+    <el-drawer
+      v-model="entitlementDrawerVisible"
+      :title="`实时有效权益 - ${currentAccount?.member_username || ''}`"
+      size="720px"
+    >
+      <div v-loading="entitlementLoading" class="space-y-4">
+        <template v-if="effectiveSnapshot">
+          <div class="grid grid-cols-3 gap-3 p-3 bg-gray-50 rounded-lg border text-sm">
+            <div>
+              <div class="text-xs text-gray-400">当前等级</div>
+              <div
+                class="font-bold mt-0.5"
+                :style="{ color: effectiveSnapshot.level?.level_color || '#666' }"
+              >
+                {{ effectiveSnapshot.level?.level_name || "无等级" }}
+              </div>
+            </div>
+            <div>
+              <div class="text-xs text-gray-400">总积分 / 可用</div>
+              <div class="font-mono font-bold mt-0.5">
+                {{ effectiveSnapshot.points?.total_points ?? 0 }} /
+                <span class="text-blue-600">{{ effectiveSnapshot.points?.available_points ?? 0 }}</span>
+              </div>
+            </div>
+            <div>
+              <div class="text-xs text-gray-400">成长校验 / 版本</div>
+              <div class="mt-0.5 flex items-center gap-1.5">
+                <el-tag :type="effectiveSnapshot.is_growth_enabled ? 'success' : 'info'" size="small">
+                  {{ effectiveSnapshot.is_growth_enabled ? "已开启" : "未启用" }}
+                </el-tag>
+                <span class="text-[11px] font-mono text-gray-400">
+                  c{{ effectiveSnapshot.versions?.config_version }}/e{{ effectiveSnapshot.versions?.entitlement_version }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 生效中的本应用 VIP 标签 -->
+          <div>
+            <div class="text-xs font-semibold text-gray-600 mb-1.5">生效中的应用 VIP / 身份标签</div>
+            <div v-if="effectiveSnapshot.active_vip_tags?.length" class="flex flex-wrap gap-2">
+              <el-tag
+                v-for="vt in effectiveSnapshot.active_vip_tags"
+                :key="vt.id"
+                type="warning"
+                effect="dark"
+                size="small"
+              >
+                {{ vt.tag_name }} ({{ vt.tag_code }})
+                <span v-if="vt.expires_at" class="ml-1 opacity-80">至 {{ formatDate(vt.expires_at) }}</span>
+              </el-tag>
+            </div>
+            <div v-else class="text-xs text-gray-400">当前无生效中的 VIP 身份标签</div>
+          </div>
+
+          <!-- 临时特权授予 -->
+          <div>
+            <div class="flex justify-between items-center mb-1.5">
+              <span class="text-xs font-semibold text-gray-600">临时特权授予 (Grants)</span>
+              <el-button type="primary" size="small" :icon="Plus" @click="openGrantDialog">
+                临时特权授予
+              </el-button>
+            </div>
+            <el-table
+              v-if="effectiveSnapshot.active_grants?.length"
+              :data="effectiveSnapshot.active_grants"
+              border
+              size="small"
+            >
+              <el-table-column prop="feature_code" label="能力代码" min-width="120" />
+              <el-table-column prop="grant_mode" label="模式" width="110" />
+              <el-table-column prop="source_type" label="来源" width="100" />
+              <el-table-column label="到期时间" width="140">
+                <template #default="{ row }">
+                  <span class="text-xs">{{ row.expires_at ? formatDate(row.expires_at) : "永久" }}</span>
+                </template>
+              </el-table-column>
+              <el-table-column prop="reason" label="原因" min-width="120" show-overflow-tooltip />
+              <el-table-column label="操作" width="70" align="center">
+                <template #default="{ row }">
+                  <el-button link type="danger" size="small" @click="handleRevokeGrant(row.id)">
+                    撤销
+                  </el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+            <div v-else class="text-xs text-gray-400">暂无生效中的临时特权</div>
+          </div>
+
+          <!-- 5 层合并后的能力矩阵 -->
+          <div>
+            <div class="text-xs font-semibold text-gray-600 mb-1.5">5 层实时合并后的能力与配额</div>
+            <el-table :data="entitlementFeatureRows" border stripe size="small">
+              <el-table-column label="能力" min-width="140">
+                <template #default="{ row }">
+                  <div class="font-medium">{{ row.feature_name }}</div>
+                  <div class="text-[11px] font-mono text-gray-400">{{ row.feature_code }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column label="状态" width="72" align="center">
+                <template #default="{ row }">
+                  <el-tag :type="row.is_enabled ? 'success' : 'info'" size="small">
+                    {{ row.is_enabled ? "开启" : "关闭" }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="配额 / 已用 / 剩余" min-width="145" align="center">
+                <template #default="{ row }">
+                  <span v-if="row.quota_limit === -1" class="text-emerald-600 font-bold text-xs">不限量</span>
+                  <span v-else-if="row.quota_limit !== null && row.quota_limit !== undefined" class="text-xs font-mono">
+                    {{ row.quota_limit }} / {{ row.used ?? 0 }} / {{ row.remaining ?? 0 }}
+                    ({{ row.quota_period }})
+                  </span>
+                  <span v-else class="text-gray-400 text-xs">-</span>
+                </template>
+              </el-table-column>
+              <el-table-column label="来源链路" min-width="160">
+                <template #default="{ row }">
+                  <div class="flex flex-wrap gap-1">
+                    <el-tag v-for="(s, idx) in row.sources" :key="idx" size="small" effect="plain">
+                      {{ s }}
+                    </el-tag>
+                  </div>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </template>
+      </div>
+    </el-drawer>
+
+    <!-- 临时特权授予对话框 -->
+    <el-dialog
+      v-model="grantDialogVisible"
+      title="授予临时应用特权"
+      width="480px"
+      :close-on-click-modal="false"
+    >
+      <el-form label-width="100px">
+        <el-form-item label="目标能力" required>
+          <el-select v-model="grantForm.feature" filterable class="w-full" placeholder="请选择能力">
+            <el-option
+              v-for="f in appFeatures"
+              :key="f.id"
+              :label="`${f.feature_name} (${f.feature_code})`"
+              :value="f.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="授权模式" required>
+          <el-select v-model="grantForm.grant_mode" class="w-full">
+            <el-option label="强制开启 (enable)" value="enable" />
+            <el-option label="强制禁用 (disable)" value="disable" />
+            <el-option label="配额覆盖 (quota_override)" value="quota_override" />
+            <el-option label="配额叠加 (quota_bonus)" value="quota_bonus" />
+          </el-select>
+        </el-form-item>
+        <el-form-item
+          v-if="grantForm.grant_mode === 'quota_override' || grantForm.grant_mode === 'quota_bonus'"
+          label="配额值"
+        >
+          <el-input-number v-model="grantForm.quota_value" :min="-1" class="w-full" />
+          <span class="text-xs text-gray-400">-1 表示不限量</span>
+        </el-form-item>
+        <el-form-item v-if="grantForm.grant_mode === 'quota_override'" label="周期">
+          <el-select v-model="grantForm.quota_period" class="w-full">
+            <el-option label="每日" value="daily" />
+            <el-option label="每周" value="weekly" />
+            <el-option label="每月" value="monthly" />
+            <el-option label="终身" value="lifetime" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="过期时间">
+          <el-date-picker
+            v-model="grantForm.expires_at"
+            type="datetime"
+            value-format="YYYY-MM-DDTHH:mm:ss"
+            placeholder="留空表示长期有效"
+            class="w-full"
+          />
+        </el-form-item>
+        <el-form-item label="授权原因">
+          <el-input v-model="grantForm.reason" type="textarea" :rows="2" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="grantDialogVisible = false">取消</el-button>
+        <el-button type="primary" :loading="grantSubmitLoading" @click="handleGrantSubmit">
+          确认授予
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
