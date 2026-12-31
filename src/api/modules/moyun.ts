@@ -754,3 +754,161 @@ export const getStudentProgressDetail = (
     `/moyun/admin/student-progress/${memberId}/`,
     { params }
   );
+
+// ---------------------------------------------------------------------------
+// Thirty-Six Stratagems (/moyun/admin/stratagems/)
+// ---------------------------------------------------------------------------
+export interface AdminStratagem {
+  id: string;
+  set_index: number;
+  stratagem_number: number;
+  slug: string;
+  difficulty_tier: number;
+  sort_order: number;
+  title_hans: string;
+  title_hant: string;
+  title_pinyin: string;
+  title_zhuyin: string;
+  literal_en: string;
+  idiomatic_en: string;
+  idiom_aliases_json: string[];
+  source_reliability: "primary_chronicle" | "romance_noted" | "disputed_noted";
+  ethics_tier: "standard" | "defensive_focus" | "high_reframing";
+  age_grade: "ages_9_14" | "adult_classical";
+  summary_en: string;
+  summary_zh: string;
+  maxim_lines_json: Record<string, unknown>[];
+  commentary_lines_json: Record<string, unknown>[];
+  variant_notes_json: Record<string, unknown>[];
+  iching_hexagram_json: Record<string, unknown> | null;
+  historical_cases_json: Record<string, unknown>[];
+  reframing_json: Record<string, unknown>;
+  hook_dilemma_json: Record<string, unknown>;
+  classical_lexicon_json: Record<string, unknown>[];
+  counterplay_json: Record<string, unknown>;
+  writing_chars_json: Record<string, unknown>[];
+  quiz_json: Record<string, unknown>[];
+  game_engine_id: string;
+  game_config_json: Record<string, unknown>;
+  nlc_1941_pages_json: Record<string, unknown>[];
+  source_edition: string;
+  illustration_url: string;
+  illustration_alt_en: string;
+  illustration_caption_zh: string;
+  pronunciation_dict_json: string[];
+  audio_normal_path: string;
+  audio_slow_path: string;
+  audio_normal_opus_path: string;
+  audio_slow_opus_path: string;
+  pdf_hans_letter_path: string;
+  pdf_hans_a4_path: string;
+  pdf_hant_letter_path: string;
+  pdf_hant_a4_path: string;
+  status: "draft" | "published" | "unpublished";
+  unpublish_reason: string;
+  published_at: string | null;
+  updated_at: string;
+}
+
+export const listAdminStratagems = (params?: {
+  set?: number;
+  status?: string;
+  engine?: string;
+  q?: string;
+}) =>
+  http.request<MoyunItemRes<{ results: AdminStratagem[] }>>(
+    "get",
+    "/moyun/admin/stratagems/",
+    { params }
+  );
+
+export const getAdminStratagem = (id: string) =>
+  http.request<MoyunItemRes<AdminStratagem>>(
+    "get",
+    `/moyun/admin/stratagems/${id}/`
+  );
+
+export const createAdminStratagem = (data: Partial<AdminStratagem>) =>
+  http.request<MoyunItemRes<AdminStratagem>>(
+    "post",
+    "/moyun/admin/stratagems/",
+    { data }
+  );
+
+export const updateAdminStratagem = (
+  id: string,
+  data: Partial<AdminStratagem>
+) =>
+  http.request<MoyunItemRes<AdminStratagem>>(
+    "patch",
+    `/moyun/admin/stratagems/${id}/`,
+    { data }
+  );
+
+export const deleteAdminStratagem = (id: string) =>
+  http.request<MoyunItemRes<{ deleted: boolean }>>(
+    "delete",
+    `/moyun/admin/stratagems/${id}/`
+  );
+
+export const validateAdminStratagem = (id: string) =>
+  http.request<MoyunItemRes<{ valid: boolean; errors: string[] }>>(
+    "post",
+    `/moyun/admin/stratagems/${id}/validate/`
+  );
+
+export const publishAdminStratagem = (id: string) =>
+  http.request<MoyunItemRes<AdminStratagem>>(
+    "post",
+    `/moyun/admin/stratagems/${id}/publish/`
+  );
+
+export const unpublishAdminStratagem = (id: string, reason: string) =>
+  http.request<MoyunItemRes<AdminStratagem>>(
+    "post",
+    `/moyun/admin/stratagems/${id}/unpublish/`,
+    { data: { reason } }
+  );
+
+export const generateStratagemTts = (id: string, data?: { voice_id?: string }) =>
+  http.request<MoyunItemRes<Record<string, unknown>>>(
+    "post",
+    `/moyun/admin/stratagems/${id}/generate-tts/`,
+    { data, timeout: 180000 }
+  );
+
+export const generateStratagemVocabTts = (id: string) =>
+  http.request<MoyunItemRes<Record<string, unknown>>>(
+    "post",
+    `/moyun/admin/stratagems/${id}/generate-vocab-tts/`,
+    { timeout: 180000 }
+  );
+
+export const generateStratagemPdfs = (id: string) =>
+  http.request<MoyunItemRes<{ generated: string[]; paths: Record<string, string> }>>(
+    "post",
+    `/moyun/admin/stratagems/${id}/generate-pdfs/`,
+    { timeout: 180000 }
+  );
+
+export const uploadStratagemMedia = (id: string, kind: string, file: File) => {
+  const form = new FormData();
+  form.append("kind", kind);
+  form.append("file", file);
+  return http.request<MoyunItemRes<{ kind: string; path: string }>>(
+    "post",
+    `/moyun/admin/stratagems/${id}/upload-media/`,
+    {
+      data: form,
+      headers: { "Content-Type": "multipart/form-data" },
+      timeout: 120000
+    }
+  );
+};
+
+export const fetchAdminStratagemMediaBlob = (id: string, kind: string) =>
+  http.request<Blob>(
+    "get",
+    `/moyun/admin/stratagems/${id}/media-preview/${kind}/`,
+    { responseType: "blob", timeout: 60000 }
+  );
