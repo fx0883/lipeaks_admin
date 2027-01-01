@@ -10,8 +10,18 @@ import {
   publishMoyunHanzi,
   saveZhuyinEntry,
   unpublishMoyunHanzi,
-  updateMoyunHanzi
+  updateMoyunHanzi,
+  type TranslationsJson
 } from "@/api/modules/moyun";
+import TranslationsJsonEditor, {
+  type TranslationFieldSpec
+} from "@/views/moyun/components/TranslationsJsonEditor.vue";
+
+const hanziTranslationFields: TranslationFieldSpec[] = [
+  { key: "summary", label: "字义摘要", type: "textarea", rows: 2 },
+  { key: "cultural_note", label: "文化注记", type: "textarea", rows: 3 },
+  { key: "stroke_note", label: "笔顺提示", type: "textarea", rows: 2 }
+];
 
 defineOptions({ name: "MoyunHanzi" });
 const tab = ref("hanzi");
@@ -35,7 +45,8 @@ const form = reactive({
   summary_en: "",
   meaningsText: "{}",
   componentsText: "{}",
-  etymologyText: '{"verified": true}'
+  etymologyText: '{"verified": true}',
+  translations_json: {} as TranslationsJson
 });
 const zyForm = reactive({
   id: null as string | null,
@@ -92,7 +103,8 @@ function openCreate() {
     summary_en: "",
     meaningsText: "{}",
     componentsText: "{}",
-    etymologyText: '{"verified": true}'
+    etymologyText: '{"verified": true}',
+    translations_json: {}
   });
   drawerOpen.value = true;
 }
@@ -109,7 +121,8 @@ function openEdit(row: any) {
     summary_en: row.summary_en,
     meaningsText: JSON.stringify(row.ancient_modern_meanings_json || {}),
     componentsText: JSON.stringify(row.components_json || {}),
-    etymologyText: JSON.stringify(row.etymology_json || {})
+    etymologyText: JSON.stringify(row.etymology_json || {}),
+    translations_json: row.translations_json || {}
   });
   drawerOpen.value = true;
 }
@@ -132,7 +145,8 @@ async function saveHanzi() {
     summary_en: form.summary_en,
     ancient_modern_meanings_json: meanings.value,
     components_json: components.value,
-    etymology_json: etymology.value
+    etymology_json: etymology.value,
+    translations_json: form.translations_json || {}
   };
   if (editingId.value) await updateMoyunHanzi(editingId.value, payload);
   else await createMoyunHanzi(payload);
@@ -364,6 +378,13 @@ onMounted(load);
         <el-form-item label="字源 JSON">
           <el-input v-model="form.etymologyText" type="textarea" :rows="3" />
         </el-form-item>
+        <el-divider>多语言译文（i18n）</el-divider>
+        <div class="mb-4">
+          <TranslationsJsonEditor
+            v-model="form.translations_json"
+            :fields="hanziTranslationFields"
+          />
+        </div>
         <el-button type="primary" @click="saveHanzi">保存</el-button>
       </el-form>
     </el-drawer>

@@ -8,8 +8,19 @@ import {
   publishCourseLevel,
   unpublishCourseLevel,
   updateCourseLevel,
-  type CourseLevel
+  type CourseLevel,
+  type TranslationsJson
 } from "@/api/modules/moyun";
+import TranslationsJsonEditor, {
+  type TranslationFieldSpec
+} from "@/views/moyun/components/TranslationsJsonEditor.vue";
+
+const levelTranslationFields: TranslationFieldSpec[] = [
+  { key: "title", label: "标题" },
+  { key: "subtitle", label: "副标题" },
+  { key: "summary", label: "简介", type: "textarea", rows: 2 },
+  { key: "syllabus_note", label: "大纲说明", type: "textarea", rows: 2 }
+];
 
 defineOptions({ name: "MoyunCourseLevels" });
 
@@ -31,7 +42,8 @@ const form = reactive({
   syllabus_note_en: "",
   target_vocab_count: 0,
   estimated_minutes: 60,
-  sort_order: 10
+  sort_order: 10,
+  translations_json: {} as TranslationsJson
 });
 
 async function load() {
@@ -58,7 +70,8 @@ function openCreate() {
     syllabus_note_en: "",
     target_vocab_count: 0,
     estimated_minutes: 60,
-    sort_order: 10
+    sort_order: 10,
+    translations_json: {}
   });
   dialogVisible.value = true;
 }
@@ -77,7 +90,8 @@ function openEdit(row: CourseLevel) {
     syllabus_note_en: row.syllabus_note_en,
     target_vocab_count: row.target_vocab_count,
     estimated_minutes: row.estimated_minutes,
-    sort_order: row.sort_order
+    sort_order: row.sort_order,
+    translations_json: row.translations_json || {}
   });
   dialogVisible.value = true;
 }
@@ -94,7 +108,8 @@ async function onSave() {
       syllabus_note_en: form.syllabus_note_en.trim(),
       target_vocab_count: form.target_vocab_count,
       estimated_minutes: form.estimated_minutes,
-      sort_order: form.sort_order
+      sort_order: form.sort_order,
+      translations_json: form.translations_json || {}
     };
     if (!editingId.value || editingStatus.value !== "published") {
       payload.slug = form.slug.trim();
@@ -301,6 +316,11 @@ onMounted(load);
         <el-form-item label="排序权重">
           <el-input-number v-model="form.sort_order" :min="0" />
         </el-form-item>
+        <el-divider>多语言译文（i18n）</el-divider>
+        <TranslationsJsonEditor
+          v-model="form.translations_json"
+          :fields="levelTranslationFields"
+        />
       </el-form>
       <template #footer>
         <el-button @click="dialogVisible = false">取消</el-button>

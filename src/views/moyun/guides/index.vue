@@ -7,8 +7,18 @@ import {
   listMoyunGuides,
   publishMoyunGuide,
   unpublishMoyunGuide,
-  updateMoyunGuide
+  updateMoyunGuide,
+  type TranslationsJson
 } from "@/api/modules/moyun";
+import TranslationsJsonEditor, {
+  type TranslationFieldSpec
+} from "@/views/moyun/components/TranslationsJsonEditor.vue";
+
+const guideTranslationFields: TranslationFieldSpec[] = [
+  { key: "title", label: "标题" },
+  { key: "summary", label: "摘要", type: "textarea", rows: 2 },
+  { key: "body_markdown", label: "正文 Markdown", type: "textarea", rows: 8 }
+];
 
 defineOptions({ name: "MoyunGuides" });
 const rows = ref<any[]>([]);
@@ -22,7 +32,8 @@ const form = reactive({
   title_en: "",
   title_zh: "",
   summary_en: "",
-  body_markdown: ""
+  body_markdown: "",
+  translations_json: {} as TranslationsJson
 });
 
 async function load() {
@@ -41,7 +52,8 @@ function openNew() {
     title_en: "",
     title_zh: "",
     summary_en: "",
-    body_markdown: ""
+    body_markdown: "",
+    translations_json: {}
   });
   dialog.value = true;
 }
@@ -53,7 +65,8 @@ function openEdit(row: any) {
     title_en: row.title_en,
     title_zh: row.title_zh,
     summary_en: row.summary_en,
-    body_markdown: row.body_markdown
+    body_markdown: row.body_markdown,
+    translations_json: row.translations_json || {}
   });
   dialog.value = true;
 }
@@ -189,6 +202,11 @@ onMounted(load);
         <el-form-item label="Markdown">
           <el-input v-model="form.body_markdown" type="textarea" :rows="10" />
         </el-form-item>
+        <el-divider>多语言译文（i18n）</el-divider>
+        <TranslationsJsonEditor
+          v-model="form.translations_json"
+          :fields="guideTranslationFields"
+        />
       </el-form>
       <template #footer>
         <el-button type="primary" @click="onSave">保存</el-button>

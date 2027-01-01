@@ -9,8 +9,17 @@ import {
   publishDailyPoem,
   unpublishDailyPoem,
   updateDailyPoem,
-  type ReadingWork
+  type ReadingWork,
+  type TranslationsJson
 } from "@/api/modules/moyun";
+import TranslationsJsonEditor, {
+  type TranslationFieldSpec
+} from "@/views/moyun/components/TranslationsJsonEditor.vue";
+
+const dailyPoemTranslationFields: TranslationFieldSpec[] = [
+  { key: "title", label: "诗签标题" },
+  { key: "micro_note", label: "微赏析", type: "textarea", rows: 3 }
+];
 
 defineOptions({ name: "MoyunDailyPoems" });
 const rows = ref<any[]>([]);
@@ -34,7 +43,8 @@ const form = reactive({
   linesHansText: "",
   linesHantText: "",
   micro_note_en: "",
-  linked_work: null as string | null
+  linked_work: null as string | null,
+  translations_json: {} as TranslationsJson
 });
 
 const selectedWork = computed(() =>
@@ -67,7 +77,8 @@ function openNew() {
     linesHansText: "",
     linesHantText: "",
     micro_note_en: "",
-    linked_work: null
+    linked_work: null,
+    translations_json: {}
   });
   dialog.value = true;
 }
@@ -88,7 +99,8 @@ function openEdit(row: any) {
     linesHansText: (row.lines_hans || []).join("\n"),
     linesHantText: (row.lines_hant || []).join("\n"),
     micro_note_en: row.micro_note_en || "",
-    linked_work: row.linked_work || null
+    linked_work: row.linked_work || null,
+    translations_json: row.translations_json || {}
   });
   dialog.value = true;
 }
@@ -108,7 +120,8 @@ async function onSave() {
     lines_hans: form.linesHansText.split("\n").filter(Boolean),
     lines_hant: form.linesHantText.split("\n").filter(Boolean),
     micro_note_en: form.micro_note_en,
-    linked_work: form.linked_work || null
+    linked_work: form.linked_work || null,
+    translations_json: form.translations_json || {}
   };
   if (editingId.value) await updateDailyPoem(editingId.value, payload);
   else await createDailyPoem(payload);
@@ -278,6 +291,11 @@ onMounted(load);
         <el-form-item label="英文微赏析">
           <el-input v-model="form.micro_note_en" type="textarea" :rows="2" />
         </el-form-item>
+        <el-divider>多语言译文（i18n）</el-divider>
+        <TranslationsJsonEditor
+          v-model="form.translations_json"
+          :fields="dailyPoemTranslationFields"
+        />
       </el-form>
       <template #footer>
         <el-button type="primary" @click="onSave">保存</el-button>

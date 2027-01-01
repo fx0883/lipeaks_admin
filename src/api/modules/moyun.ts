@@ -23,6 +23,8 @@ export interface MoyunItemRes<T> {
   data: T;
 }
 
+export type TranslationsJson = Record<string, Record<string, unknown>>;
+
 export interface ReadingWork {
   id: string;
   channel: "poetry" | "mengxue";
@@ -65,6 +67,7 @@ export interface ReadingWork {
   dynasty_en: string;
   summary_en: string;
   summary_zh: string;
+  translations_json?: TranslationsJson;
   reading_card_json: Record<string, any>;
   lines_json: any[];
   literal_translation_json: any[];
@@ -319,6 +322,7 @@ export interface CourseLevel {
   title_zh: string;
   subtitle_en: string;
   summary_en: string;
+  translations_json?: TranslationsJson;
   alignment_label: string;
   syllabus_note_en: string;
   target_vocab_count: number;
@@ -348,6 +352,7 @@ export interface CourseLesson {
   title_hans: string;
   title_hant: string;
   summary_en: string;
+  translations_json?: TranslationsJson;
   estimated_minutes: number;
   pedagogy_version: 1 | 2;
   default_scaffold: "full" | "reading" | "challenge";
@@ -777,6 +782,7 @@ export interface AdminStratagem {
   age_grade: "ages_9_14" | "adult_classical";
   summary_en: string;
   summary_zh: string;
+  translations_json?: TranslationsJson;
   maxim_lines_json: Record<string, unknown>[];
   commentary_lines_json: Record<string, unknown>[];
   variant_notes_json: Record<string, unknown>[];

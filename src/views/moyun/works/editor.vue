@@ -12,8 +12,22 @@ import {
   publishMoyunWork,
   updateMoyunWork,
   uploadWorkMedia,
-  validateMoyunWork
+  validateMoyunWork,
+  type TranslationsJson
 } from "@/api/modules/moyun";
+import TranslationsJsonEditor, {
+  type TranslationFieldSpec
+} from "@/views/moyun/components/TranslationsJsonEditor.vue";
+
+const workTranslationFields: TranslationFieldSpec[] = [
+  { key: "title", label: "标题" },
+  { key: "subtitle", label: "副标题" },
+  { key: "summary", label: "摘要", type: "textarea", rows: 2 },
+  { key: "modern_translation", label: "现代译文", type: "textarea", rows: 3 },
+  { key: "preface", label: "序言", type: "textarea", rows: 3 },
+  { key: "reading_card", label: "导读卡 JSON", type: "json", rows: 4 },
+  { key: "faq", label: "FAQ JSON", type: "json", rows: 4 }
+];
 
 defineOptions({ name: "MoyunWorksEditor" });
 const route = useRoute();
@@ -99,7 +113,8 @@ const form = reactive({
   culturalNoteText: "{}",
   faqText: "[]",
   academicText: "{}",
-  commentaryScriptsText: "[]"
+  commentaryScriptsText: "[]",
+  translations_json: {} as TranslationsJson
 });
 
 const mediaKinds = [
@@ -229,6 +244,7 @@ async function loadWork() {
     null,
     2
   );
+  form.translations_json = data.translations_json || {};
   mediaPaths["audio-normal"] = data.audio_normal_path || "";
   mediaPaths["audio-slow"] = data.audio_slow_path || "";
   mediaPaths["hans-letter"] = data.pdf_hans_letter_path || "";
@@ -305,7 +321,8 @@ async function onSave() {
     cultural_note_json: culturalNote.value,
     faq_json: faq.value,
     commentary_scripts_json: commentaryScripts.value,
-    academic_extension_json: academic.value
+    academic_extension_json: academic.value,
+    translations_json: form.translations_json || {}
   };
   // Omit locked media/URL-coupled fields when published to avoid 409 WORK_PUBLISHED_LOCKED
   if (!isPublished) {
@@ -746,6 +763,13 @@ onMounted(loadWork);
             />
           </div>
         </div>
+      </div>
+      <el-divider>多语言译文（i18n）</el-divider>
+      <div class="mb-4">
+        <TranslationsJsonEditor
+          v-model="form.translations_json"
+          :fields="workTranslationFields"
+        />
       </div>
       <el-divider>媒体上传（先落私有 admin_staging/，发布后晋升至公开目录）</el-divider>
       <div v-if="!workId" class="text-sm text-gray-500">

@@ -7,8 +7,20 @@ import {
   getAdminStratagem,
   updateAdminStratagem,
   validateAdminStratagem,
-  type AdminStratagem
+  type AdminStratagem,
+  type TranslationsJson
 } from "@/api/modules/moyun";
+import TranslationsJsonEditor, {
+  type TranslationFieldSpec
+} from "@/views/moyun/components/TranslationsJsonEditor.vue";
+
+const stratagemTranslationFields: TranslationFieldSpec[] = [
+  { key: "literal", label: "直译" },
+  { key: "idiomatic", label: "意译" },
+  { key: "summary", label: "简介", type: "textarea", rows: 3 },
+  { key: "reframing_box", label: "伦理重塑提示", type: "textarea", rows: 3 },
+  { key: "illustration_alt", label: "插图 Alt" }
+];
 
 defineOptions({ name: "MoyunStratagemsEditor" });
 
@@ -39,7 +51,8 @@ const form = reactive({
   source_edition: "1941 Chengdu Ruiqinlou Edition (Public Domain)",
   illustration_url: "",
   illustration_alt_en: "",
-  game_engine_id: "CAMOUFLAGE_ROUTE"
+  game_engine_id: "CAMOUFLAGE_ROUTE",
+  translations_json: {} as TranslationsJson
 });
 
 const jsonFields = reactive({
@@ -78,6 +91,7 @@ function assignRecord(r: AdminStratagem) {
   form.illustration_url = r.illustration_url;
   form.illustration_alt_en = r.illustration_alt_en;
   form.game_engine_id = r.game_engine_id;
+  form.translations_json = r.translations_json || {};
 
   jsonFields.maxim_lines_json = JSON.stringify(r.maxim_lines_json ?? [], null, 2);
   jsonFields.commentary_lines_json = JSON.stringify(r.commentary_lines_json ?? [], null, 2);
@@ -220,6 +234,13 @@ onMounted(async () => {
             <el-form-item label="插图站内路径"><el-input v-model="form.illustration_url" /></el-form-item>
             <el-form-item label="插图 Alt (EN)"><el-input v-model="form.illustration_alt_en" /></el-form-item>
           </el-form>
+        </el-tab-pane>
+
+        <el-tab-pane label="7. 多语言译文 (i18n)" name="i18n">
+          <TranslationsJsonEditor
+            v-model="form.translations_json"
+            :fields="stratagemTranslationFields"
+          />
         </el-tab-pane>
       </el-tabs>
     </el-card>

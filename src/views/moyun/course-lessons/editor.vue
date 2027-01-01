@@ -19,8 +19,21 @@ import {
   uploadCourseLessonMedia,
   validateCourseLesson,
   type CourseLevel,
-  type OutOfLevelWord
+  type OutOfLevelWord,
+  type TranslationsJson
 } from "@/api/modules/moyun";
+import TranslationsJsonEditor, {
+  type TranslationFieldSpec
+} from "@/views/moyun/components/TranslationsJsonEditor.vue";
+
+const lessonTranslationFields: TranslationFieldSpec[] = [
+  { key: "title", label: "课节标题" },
+  { key: "unit_title", label: "单元标题" },
+  { key: "summary", label: "课程摘要", type: "textarea", rows: 2 },
+  { key: "review_label", label: "复习标签" },
+  { key: "objectives", label: "学习目标 JSON", type: "json", rows: 3 },
+  { key: "grammar_notes", label: "语法译注 JSON", type: "json", rows: 4 }
+];
 
 defineOptions({ name: "MoyunCourseLessonsEditor" });
 const route = useRoute();
@@ -113,7 +126,8 @@ const form = reactive({
   writingCharsText: "[]",
   quizText: "[]",
   sceneMediaText: "[]",
-  coachScriptsText: "[]"
+  coachScriptsText: "[]",
+  translations_json: {} as TranslationsJson
 });
 
 const vocabMapEntries = computed(() =>
@@ -264,6 +278,7 @@ function resetForm() {
   form.quizText = "[]";
   form.sceneMediaText = "[]";
   form.coachScriptsText = "[]";
+  form.translations_json = {};
   for (const k of mediaKinds) {
     mediaPaths[k] = "";
   }
@@ -308,6 +323,7 @@ function hydrateFromLesson(d: any) {
   form.quizText = JSON.stringify(d.quiz_json || [], null, 2);
   form.sceneMediaText = JSON.stringify(d.scene_media_json || [], null, 2);
   form.coachScriptsText = JSON.stringify(d.coach_scripts_json || [], null, 2);
+  form.translations_json = d.translations_json || {};
   vocabAudioMap.value = d.vocab_audio_map_json || {};
   coachAudioMap.value = d.coach_audio_map_json || {};
   mediaPaths["audio-normal"] = d.audio_normal_path || "";
@@ -371,7 +387,8 @@ async function onSave(): Promise<boolean> {
     objectives_json: objectives.value,
     proper_nouns_json: properNouns.value,
     grammar_json: grammar.value,
-    quiz_json: quiz.value
+    quiz_json: quiz.value,
+    translations_json: form.translations_json || {}
   };
   // Omit all 12 media-coupled locked fields when published to avoid 409 WORK_PUBLISHED_LOCKED
   if (!isPublishedLocked.value) {
@@ -1036,6 +1053,13 @@ onBeforeUnmount(() => {
           type="textarea"
           :rows="8"
           :disabled="isPublishedLocked"
+        />
+      </el-form-item>
+      <el-form-item label="多语言译文 (translations_json · 已发布可改)" class="md:col-span-2">
+        <TranslationsJsonEditor
+          v-model="form.translations_json"
+          :fields="lessonTranslationFields"
+          class="w-full"
         />
       </el-form-item>
     </el-form>
